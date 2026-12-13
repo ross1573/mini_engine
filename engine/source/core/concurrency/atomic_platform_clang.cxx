@@ -13,7 +13,7 @@ export module mini.core:atomic_platform;
 #  error "unsupported architecture"
 #endif
 
-import :type;
+import :type.config;
 
 export constexpr mini::int32 __ATOMIC_INTERFERENCE_SIZE = ATOMIC_INTERFERENCE_SIZE;
 export constexpr mini::int32 __ATOMIC_MAX_SUPPORT_SIZE = ATOMIC_SUPPORTED_SIZE;

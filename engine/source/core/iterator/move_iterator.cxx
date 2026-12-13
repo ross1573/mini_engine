@@ -1,6 +1,8 @@
 export module mini.core:move_iterator;
 
-import :type;
+import :type.config;
+import :type.operation;
+import :type.compare;
 import :iterator;
 
 namespace mini {
@@ -14,7 +16,7 @@ private:
 public:
     typedef T::Value Value;
     typedef T::Pointer Pointer;
-    typedef RemoveRefT<typename T::Reference>&& Reference;
+    typedef RemoveReferenceT<typename T::Reference>&& Reference;
 
 protected:
     T m_iter;

@@ -18,15 +18,15 @@ export TEST_API inline size_t aliveCount = 0;
 export TEST_API inline size_t violationCount = 0;
 
 export template <typename T>
-constexpr RemoveRefT<T>& makeLvalueReference(T&& value)
+constexpr RemoveReferenceT<T>& makeLvalueReference(T&& value)
 {
-    return static_cast<RemoveRefT<T>&>(value);
+    return static_cast<RemoveReferenceT<T>&>(value);
 }
 
 export template <typename T>
-constexpr RemoveRefT<T>&& makeRvalueReference(T&& value)
+constexpr RemoveReferenceT<T>&& makeRvalueReference(T&& value)
 {
-    return static_cast<RemoveRefT<T>&&>(value);
+    return static_cast<RemoveReferenceT<T>&&>(value);
 }
 
 export TEST_API void initializeCounter()
@@ -76,10 +76,10 @@ export template <TestObjectPolicy PolicyT>
 struct TestObject;
 
 template <typename T>
-struct TestObjectTImpl : FalseT { };
+struct TestObjectTImpl : false_t { };
 
 template <TestObjectPolicy PolicyT>
-struct TestObjectTImpl<TestObject<PolicyT>> : TrueT { };
+struct TestObjectTImpl<TestObject<PolicyT>> : true_t { };
 
 export template <typename T>
 concept TestObjectT = TestObjectTImpl<T>::value;

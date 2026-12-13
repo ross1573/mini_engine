@@ -1,7 +1,7 @@
 export module mini.core:assert_expr;
 
-import :type;
-import :numeric;
+import :type.convert;
+import :type.object;
 
 namespace mini::debug {
 

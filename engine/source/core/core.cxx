@@ -1,13 +1,29 @@
 export module mini.core;
 
-export import :type;
-export import :numeric;
-export import :ratio;
+export import :type.config;
+export import :type.category;
+export import :type.operation;
+export import :type.convert;
+export import :type.common;
+export import :type.compare;
+export import :type.callable;
+export import :type.assign;
+export import :type.construct;
+export import :type.destruct;
+export import :type.object;
 
 export import :ignore;
 export import :initializer_list;
 export import :source_location;
-export import :utility_operation;
+export import :declval;
+export import :forward;
+export import :move;
+export import :swap;
+export import :exchange;
+export import :unreachable;
+
+export import :assert;
+export import :logger;
 
 export import :allocator;
 export import :deleter;
@@ -21,6 +37,8 @@ export import :bit_operation;
 
 export import :math_type;
 export import :math_operation;
+export import :numeric_limit;
+export import :ratio;
 export import :color;
 export import :rect;
 export import :rect_int;
@@ -43,12 +61,10 @@ export import :fixed_queue;
 
 export import :string_memory;
 export import :string_convert;
+export import :string_type;
 export import :string_view;
 export import :string;
 export import :format;
-
-export import :assert;
-export import :logger;
 
 export import :atomic_base;
 export import :atomic_platform;

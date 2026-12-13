@@ -1,7 +1,14 @@
 export module mini.core:array;
 
-import :type;
-import :utility_operation;
+import :type.config;
+import :type.category;
+import :type.construct;
+import :type.compare;
+import :type.object;
+import :assert;
+import :forward;
+import :move;
+import :swap;
 import :memory_operation;
 import :algorithm;
 import :allocator;
@@ -366,7 +373,7 @@ constexpr void Array<T, AllocT>::insertRange(size_t index, U const& arr)
         return;
     }
 
-    ArrayView view = arr;
+    ArrayView<T> view = arr;
     size_t count = view.size();
     switch (count) {
         [[unlikely]] case 0:
@@ -754,7 +761,7 @@ constexpr bool Array<T, AllocT>::validRange(ConstIterator rangeBegin, ConstItera
     ConstPointer buffer = m_buffer.data();
     size_t beginIdx = static_cast<size_t>(rangeBegin.m_ptr - buffer);
     size_t endIdx = static_cast<size_t>(rangeEnd.m_ptr - buffer);
-    return (beginIdx < m_size) && (endIdx < m_size + 1);
+    return (beginIdx < m_size) && (endIdx <= m_size) && (beginIdx <= endIdx);
 }
 
 template <MovableT T, AllocatorT<T> AllocT>

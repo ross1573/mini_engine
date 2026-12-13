@@ -1,7 +1,10 @@
 export module mini.core:dynamic_buffer;
 
-import :type;
-import :utility_operation;
+import :type.config;
+import :assert;
+import :move;
+import :swap;
+import :exchange;
 import :allocator;
 
 namespace mini::memory {

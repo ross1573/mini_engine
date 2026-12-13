@@ -6,7 +6,7 @@ module;
 
 export module mini.core:atomic_platform;
 
-import :type;
+import :type.config;
 import :ignore;
 import :memory_operation;
 

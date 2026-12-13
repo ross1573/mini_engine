@@ -1,12 +1,43 @@
 module;
 
+#include <type_traits>
+
 #include "cmath.h"
 
 export module mini.core:math_type;
 
-import :type;
+import :type.config;
+import :type.operation;
+import :type.convert;
 
 namespace mini {
+
+export template <typename T>
+concept IntegralT = std::is_integral<T>::value && (!SameAsT<T, bool>);
+
+export template <typename T>
+concept FloatingT = std::is_floating_point<T>::value;
+
+export template <typename T>
+concept ArithmeticT = IntegralT<T> || FloatingT<T>;
+
+export template <typename T>
+concept SignedT = ArithmeticT<T> && std::is_signed<T>::value;
+
+export template <typename T>
+concept UnsignedT = ArithmeticT<T> && std::is_unsigned<T>::value;
+
+export template <typename T>
+concept SignedIntegralT = IntegralT<T> && SignedT<T>;
+
+export template <typename T>
+concept UnsignedIntegralT = IntegralT<T> && UnsignedT<T>;
+
+export template <ArithmeticT T>
+using SignedOfT = std::make_signed<T>::type;
+
+export template <ArithmeticT T>
+using UnsignedOfT = std::make_unsigned<T>::type;
 
 template <typename T>
 concept Int8ConvertibleT = ConvertibleToT<T, int8>;

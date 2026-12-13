@@ -5,8 +5,10 @@ module;
 
 export module mini.core:string_memory;
 
-import :type;
-import :numeric;
+import :type.config;
+import :type.operation;
+import :numeric_limit;
+import :string_type;
 
 namespace mini::memory {
 

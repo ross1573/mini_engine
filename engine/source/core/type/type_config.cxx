@@ -3,7 +3,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 
-export module mini.core:type_define;
+export module mini.core:type.config;
 
 namespace mini {
 
@@ -30,5 +30,22 @@ export using float64 = double;
 export using size_t = std::size_t;
 export using offset_t = std::ptrdiff_t;
 export using nullptr_t = std::nullptr_t;
+
+template <typename T, T N>
+struct IntegralConstant {
+    using ValueT = T;
+    static constexpr ValueT value = N;
+    constexpr operator ValueT() const noexcept { return N; }
+    constexpr ValueT operator()() const noexcept { return N; }
+};
+
+export using true_t = IntegralConstant<bool, true>;
+export using false_t = IntegralConstant<bool, false>;
+
+template <typename... Args>
+struct always_true_t : true_t { };
+
+template <typename... Args>
+struct always_false_t : false_t { };
 
 } // namespace mini

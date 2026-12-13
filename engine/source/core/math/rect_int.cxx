@@ -1,6 +1,6 @@
 export module mini.core:rect_int;
 
-import :type;
+import :type.config;
 import :math_type;
 import :math_operation;
 import :vector2;

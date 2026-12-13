@@ -4,7 +4,7 @@ module;
 
 export module mini.core:bit_platform;
 
-import :type;
+import :type.config;
 import :bit_base;
 
 namespace mini::bit {

@@ -1,6 +1,6 @@
 export module mini.core:vector2;
 
-import :type;
+import :type.config;
 import :math_type;
 import :math_operation;
 

@@ -1,7 +1,5 @@
 export module mini.core:ignore;
 
-import :type;
-
 namespace mini {
 
 struct Ignore {

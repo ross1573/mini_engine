@@ -1,6 +1,7 @@
 export module mini.core:deleter;
 
-import :type;
+import :type.category;
+import :type.object;
 
 namespace mini {
 

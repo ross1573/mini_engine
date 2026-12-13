@@ -1,7 +1,14 @@
 export module mini.core:fixed_array;
 
-import :type;
-import :utility_operation;
+import :type.config;
+import :type.category;
+import :type.construct;
+import :type.compare;
+import :type.object;
+import :assert;
+import :forward;
+import :move;
+import :swap;
 import :memory_operation;
 import :algorithm;
 import :fixed_buffer;
@@ -299,7 +306,7 @@ constexpr void FixedArray<T, CapacityN>::insertRange(ConstIterator iter, U const
 {
     size_t index = static_cast<size_t>(iter - begin());
     if (index == m_size) {
-        append(index);
+        append(arr);
         return;
     }
 
@@ -598,7 +605,7 @@ constexpr bool FixedArray<T, CapacityN>::validRange(ConstIterator rangeBegin, Co
     ConstPointer buffer = m_buffer.data();
     size_t beginIdx = static_cast<size_t>(rangeBegin.m_ptr - buffer);
     size_t endIdx = static_cast<size_t>(rangeEnd.m_ptr - buffer);
-    return (beginIdx < m_size) && (endIdx < m_size + 1);
+    return (beginIdx < m_size) && (endIdx <= m_size) && (beginIdx <= endIdx);
 }
 
 template <MovableT T, size_t CapacityN>
@@ -652,7 +659,7 @@ template <MovableT U>
 constexpr FixedArray<T, CapacityN>::operator ArrayView<U>() const noexcept
     requires ConvertibleToT<T const*, U const*>
 {
-    return ArrayView<U>(m_buffer, CapacityN);
+    return ArrayView<U>(m_buffer, m_size);
 }
 
 template <MovableT T, size_t CapacityN>
@@ -746,8 +753,14 @@ constexpr bool operator==(FixedArray<T, CapT> const& lhs, FixedArray<U, CapU> co
         return false;
     }
 
-    if (lhs.data() == rhs.data()) [[unlikely]] {
-        return true;
+    if constexpr (ConvertibleToT<U const*, T const*>) {
+        if (lhs.data() == static_cast<T const*>(rhs.data())) [[unlikely]] {
+            return true;
+        }
+    } else if constexpr (ConvertibleToT<T const*, U const*>) {
+        if (static_cast<U const*>(lhs.data()) == rhs.data()) [[unlikely]] {
+            return true;
+        }
     }
 
     if (lhs.size() == 0) [[unlikely]] {

@@ -1,8 +1,7 @@
 export module mini.core:logger;
 
-import :type;
-import :utility_operation;
 import :source_location;
+import :forward;
 import :string;
 import :logger_platform;
 

@@ -1,7 +1,8 @@
 export module mini.core:string_convert;
 
 import convert_utf;
-import :type;
+import :type.config;
+import :string_type;
 import :string;
 import :string_view;
 
@@ -33,9 +34,9 @@ constexpr BasicString<To, AllocT> convert(BasicStringView<char> from)
 }
 
 export template <CharT To, AllocatorT<To> AllocT = Allocator<To>>
-constexpr BasicString<To, AllocT> convert(BasicStringView<wchar_t> from)
+constexpr BasicString<To, AllocT> convert(BasicStringView<wchar> from)
 {
-    return convertImpl<wchar_t, To, AllocT>(from);
+    return convertImpl<wchar, To, AllocT>(from);
 }
 
 export template <CharT To, AllocatorT<To> AllocT = Allocator<To>>

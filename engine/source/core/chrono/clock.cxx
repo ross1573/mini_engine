@@ -1,6 +1,5 @@
 export module mini.core:clock;
 
-import :type;
 import :duration;
 import :time_point;
 import :clock_platform;

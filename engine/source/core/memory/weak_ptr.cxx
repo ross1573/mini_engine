@@ -1,6 +1,9 @@
 export module mini.core:weak_ptr;
 
-import :utility_operation;
+import :type.category;
+import :type.convert;
+import :type.compare;
+import :swap;
 import :shared_counter;
 import :shared_ptr;
 

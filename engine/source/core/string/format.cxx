@@ -2,8 +2,9 @@ export module mini.core:format;
 
 export import fmt;
 
-import :type;
+import :type.config;
 import :memory_operation;
+import :string_type;
 import :string;
 import :string_view;
 
@@ -77,7 +78,7 @@ struct formatter<mini::BasicString<T, AllocT>, T> : formatter<basic_string_view<
 };
 
 template <mini::CharT T, mini::AllocatorT<T> AllocT>
-struct fmt::is_range<mini::BasicString<T, AllocT>, T> : mini::FalseT { };
+struct fmt::is_range<mini::BasicString<T, AllocT>, T> : mini::false_t { };
 
 template <mini::CharT T>
 struct formatter<mini::BasicStringView<T>, T> : formatter<basic_string_view<T>, T> {
@@ -89,6 +90,6 @@ struct formatter<mini::BasicStringView<T>, T> : formatter<basic_string_view<T>, 
 };
 
 template <mini::CharT T>
-struct fmt::is_range<mini::BasicStringView<T>, T> : mini::FalseT { };
+struct fmt::is_range<mini::BasicStringView<T>, T> : mini::false_t { };
 
 } // namespace fmt

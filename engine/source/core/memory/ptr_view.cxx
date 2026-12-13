@@ -1,6 +1,7 @@
 export module mini.core:ptr_view;
 
-import :type;
+import :type.config;
+import :type.category;
 import :assert;
 import :memory_operation;
 

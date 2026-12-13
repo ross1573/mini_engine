@@ -1,15 +1,44 @@
 export module mini.core:algorithm_memory;
 
-import :type;
+import :type.operation;
+import :type.assign;
 import :cmemory;
 import :memory_operation;
 
 namespace mini::memory {
 
+template <typename T, typename U>
+consteval bool triviallyCopyAssignable() noexcept
+{
+    if constexpr (PointerT<T> && PointerT<U>) {
+        using ValueT = RemoveConstT<RemovePointerT<T>>;
+        using ValueU = RemoveConstT<RemovePointerT<U>>;
+
+        return SameAsT<ValueT, ValueU> && TriviallyCopyAssignableT<ValueT>;
+    }
+
+    // TODO: contiguous iterator case
+    return false;
+}
+
+template <typename T, typename U>
+consteval bool triviallyMoveAssignable() noexcept
+{
+    if constexpr (PointerT<T> && PointerT<U>) {
+        using ValueT = RemoveConstT<RemovePointerT<T>>;
+        using ValueU = RemoveConstT<RemovePointerT<U>>;
+
+        return SameAsT<ValueT, ValueU> && TriviallyMoveAssignableT<ValueT>;
+    }
+
+    // TODO: contiguous iterator case
+    return false;
+}
+
 export template <typename T, typename U>
 constexpr void copyRange(T dest, U begin, U end)
 {
-    if constexpr (triviallyOperatable<T, U>()) {
+    if constexpr (triviallyCopyAssignable<T, U>()) {
         memcopy(dest, begin, static_cast<size_t>(end - begin));
         return;
     }
@@ -22,7 +51,7 @@ constexpr void copyRange(T dest, U begin, U end)
 export template <typename T, typename U>
 constexpr void copyBackward(T dest, U begin, U end)
 {
-    if constexpr (triviallyOperatable<T, U>()) {
+    if constexpr (triviallyCopyAssignable<T, U>()) {
         memcopyBackward(dest, end, static_cast<size_t>(end - begin));
         return;
     }
@@ -35,7 +64,7 @@ constexpr void copyBackward(T dest, U begin, U end)
 export template <typename T, typename U>
 constexpr void moveRange(T dest, U begin, U end)
 {
-    if constexpr (triviallyOperatable<T, U>()) {
+    if constexpr (triviallyMoveAssignable<T, U>()) {
         memcopy(dest, begin, static_cast<size_t>(end - begin));
         return;
     }
@@ -48,7 +77,7 @@ constexpr void moveRange(T dest, U begin, U end)
 export template <typename T, typename U>
 constexpr void moveBackward(T dest, U begin, U end)
 {
-    if constexpr (triviallyOperatable<T, U>()) {
+    if constexpr (triviallyMoveAssignable<T, U>()) {
         memcopyBackward(dest, end, static_cast<size_t>(end - begin));
         return;
     }
@@ -61,10 +90,6 @@ constexpr void moveBackward(T dest, U begin, U end)
 export template <typename T, typename U>
 constexpr bool equalRange(T begin1, U begin2, U end2)
 {
-    if constexpr (triviallyOperatable<T, U>()) {
-        return memcomp(begin1, begin2, static_cast<size_t>(end2 - begin2));
-    }
-
     for (; begin2 != end2; ++begin1, ++begin2) {
         if (*address(begin1) != *address(begin2)) {
             return false;
@@ -77,15 +102,6 @@ constexpr bool equalRange(T begin1, U begin2, U end2)
 export template <typename T, typename U>
 constexpr bool equalRange(T begin1, T end1, U begin2, U end2)
 {
-    if constexpr (triviallyOperatable<T, U>()) {
-        size_t size = static_cast<size_t>(end2 - begin2);
-        if (size != (end1 - begin1)) {
-            return false;
-        }
-
-        return memcomp(begin1, begin2, size);
-    }
-
     for (; begin1 != end1 && begin2 != end2; ++begin1, ++begin2) {
         if (*address(begin1) != *address(begin2)) {
             return false;

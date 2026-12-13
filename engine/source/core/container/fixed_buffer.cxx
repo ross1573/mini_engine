@@ -1,7 +1,9 @@
 export module mini.core:fixed_buffer;
 
-import :type;
-import :numeric;
+import :type.common;
+import :type.construct;
+import :type.destruct;
+import :numeric_limit;
 
 namespace mini::memory {
 
@@ -30,7 +32,10 @@ public:
     FixedBuffer& operator=(FixedBuffer&&) = delete;
 };
 
-template <TrivialT T, size_t CapacityN, size_t AlignN>
+template <typename T>
+concept TriviallyPlacableT = TriviallyConstructibleFromT<T>;
+
+template <TriviallyPlacableT T, size_t CapacityN, size_t AlignN>
 class FixedBuffer<T, CapacityN, AlignN> {
 protected:
     alignas(AlignN) T m_buffer[CapacityN];
@@ -80,60 +85,77 @@ public:
     SizeType size;
 
     constexpr FixedSize() noexcept = default;
-
-    constexpr FixedSize(size_t size) noexcept
-        : size(static_cast<SizeType>(size))
-    {
-    }
+    constexpr FixedSize(size_t size) noexcept;
 
     [[nodiscard]] constexpr size_t get() const noexcept { return static_cast<size_t>(size); }
     constexpr void set(size_t newSize) noexcept { size = static_cast<SizeType>(newSize); }
     constexpr operator size_t() const noexcept { return static_cast<size_t>(size); }
 
-    constexpr FixedSize& operator++() noexcept
-    {
-        ++size;
-        return *this;
-    }
-
-    constexpr FixedSize& operator--() noexcept
-    {
-        --size;
-        return *this;
-    }
-
-    constexpr FixedSize& operator+=(IntegralT auto sizeValue) noexcept
-    {
-        size += static_cast<SizeType>(sizeValue);
-        return *this;
-    }
-
-    constexpr FixedSize& operator-=(IntegralT auto sizeValue) noexcept
-    {
-        size -= static_cast<SizeType>(sizeValue);
-        return *this;
-    }
-
-    constexpr FixedSize operator++(int32) noexcept
-    {
-        FixedSize s = *this;
-        ++size;
-        return s;
-    }
-
-    constexpr FixedSize operator--(int32) noexcept
-    {
-        FixedSize s = *this;
-        --size;
-        return s;
-    }
-
-    constexpr FixedSize& operator=(size_t newSize) noexcept
-    {
-        size = static_cast<SizeType>(newSize);
-        return *this;
-    }
+    constexpr FixedSize& operator++() noexcept;
+    constexpr FixedSize& operator--() noexcept;
+    constexpr FixedSize& operator+=(IntegralT auto sizeValue) noexcept;
+    constexpr FixedSize& operator-=(IntegralT auto sizeValue) noexcept;
+    constexpr FixedSize operator++(int32) noexcept;
+    constexpr FixedSize operator--(int32) noexcept;
+    constexpr FixedSize& operator=(size_t newSize) noexcept;
 };
+
+template <size_t CapacityN>
+constexpr FixedSize<CapacityN>::FixedSize(size_t size) noexcept
+    : size(static_cast<SizeType>(size))
+{
+}
+
+template <size_t CapacityN>
+constexpr FixedSize<CapacityN>& FixedSize<CapacityN>::operator++() noexcept
+{
+    ++size;
+    return *this;
+}
+
+template <size_t CapacityN>
+constexpr FixedSize<CapacityN>& FixedSize<CapacityN>::operator--() noexcept
+{
+    --size;
+    return *this;
+}
+
+template <size_t CapacityN>
+constexpr FixedSize<CapacityN>& FixedSize<CapacityN>::operator+=(IntegralT auto sizeValue) noexcept
+{
+    size += static_cast<SizeType>(sizeValue);
+    return *this;
+}
+
+template <size_t CapacityN>
+constexpr FixedSize<CapacityN>& FixedSize<CapacityN>::operator-=(IntegralT auto sizeValue) noexcept
+{
+    size -= static_cast<SizeType>(sizeValue);
+    return *this;
+}
+
+template <size_t CapacityN>
+constexpr FixedSize<CapacityN> FixedSize<CapacityN>::operator++(int32) noexcept
+{
+    FixedSize s = *this;
+    ++size;
+    return s;
+}
+
+template <size_t CapacityN>
+constexpr FixedSize<CapacityN> FixedSize<CapacityN>::operator--(int32) noexcept
+{
+    FixedSize s = *this;
+    --size;
+    return s;
+}
+
+template <size_t CapacityN>
+constexpr FixedSize<CapacityN>& FixedSize<CapacityN>::operator=(size_t newSize) noexcept
+{
+    size = static_cast<SizeType>(newSize);
+    return *this;
+}
 
 template <typename T, size_t CapT, size_t AlignT, typename U, size_t CapU, size_t AlignU>
 constexpr bool operator==(FixedBuffer<T, CapT, AlignT> const& lhs, FixedBuffer<U, CapU, AlignU> const& rhs) noexcept

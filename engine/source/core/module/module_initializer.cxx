@@ -1,6 +1,8 @@
 export module mini.core:module_initializer;
 
-import :type;
+import :type.operation;
+import :type.construct;
+import :type.object;
 import :string_view;
 import :module_system;
 import :module_loader;
@@ -8,13 +10,13 @@ import :module_loader;
 namespace mini {
 
 template <typename T>
-concept InterfaceFactoryT = BaseOfT<ModuleInterface, typename T::Interface> && //
-                            DefaultConstructibleT<typename T::Interface> &&    //
-                            NoThrowDefaultConstructibleT<T> &&                 //
-                            requires                                           //
-{
-    { T{}.operator()() } -> SameAsT<ModuleInterface*>;
-};
+concept InterfaceFactoryT =                                 //
+    DerivedFromT<typename T::Interface, ModuleInterface> && //
+    DefaultConstructibleT<typename T::Interface> &&         //
+    NoThrowDefaultConstructibleT<T> &&                      //
+    requires {
+        { T{}.operator()() } -> SameAsT<ModuleInterface*>;
+    };
 
 export class StaticModuleInitializer {
 public:

@@ -1,13 +1,14 @@
 export module mini.core:trivial_buffer;
 
-import :type;
-import :utility_operation;
+import :type.construct;
+import :swap;
+import :exchange;
 import :memory_operation;
 import :allocator;
 
 namespace mini::memory {
 
-template <TrivialT T>
+template <TriviallyDefaultConstructibleT T>
 class TrivialBuffer {
 private:
     size_t m_capacity;

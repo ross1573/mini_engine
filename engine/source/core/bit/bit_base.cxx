@@ -1,7 +1,7 @@
 export module mini.core:bit_base;
 
-import :type;
-import :numeric;
+import :type.config;
+import :numeric_limit;
 
 namespace mini::bit {
 

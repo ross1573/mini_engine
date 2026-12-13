@@ -1,6 +1,6 @@
 export module mini.core:ratio;
 
-import :type;
+import :type.config;
 import :math_base;
 import :math_operation;
 

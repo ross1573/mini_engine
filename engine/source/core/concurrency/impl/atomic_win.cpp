@@ -4,7 +4,6 @@ module;
 
 module mini.core;
 
-import :type;
 import :atomic_platform_wait;
 
 namespace mini {

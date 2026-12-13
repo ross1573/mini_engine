@@ -22,7 +22,7 @@ module;
 
 export module mini.core:atomic_platform_wait;
 
-import :type;
+import :type.config;
 
 namespace mini {
 
@@ -31,29 +31,29 @@ using AtomicContention = int64;
 #endif
 
 template <typename T>
-struct AtomicWaitableT : FalseT { };
+struct AtomicWaitableT : false_t { };
 
 template <typename T>
     requires(sizeof(T) == 1)
-struct AtomicWaitableT<T> : TrueT {
+struct AtomicWaitableT<T> : true_t {
     typedef uint8 Type;
 };
 
 template <typename T>
     requires(sizeof(T) == 2)
-struct AtomicWaitableT<T> : TrueT {
+struct AtomicWaitableT<T> : true_t {
     typedef uint16 Type;
 };
 
 template <typename T>
     requires(sizeof(T) == 4)
-struct AtomicWaitableT<T> : TrueT {
+struct AtomicWaitableT<T> : true_t {
     typedef uint32 Type;
 };
 
 template <typename T>
     requires(sizeof(T) == 8)
-struct AtomicWaitableT<T> : TrueT {
+struct AtomicWaitableT<T> : true_t {
     typedef uint64 Type;
 };
 

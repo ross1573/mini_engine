@@ -1,6 +1,6 @@
 export module mini.core:shared_counter;
 
-import :type;
+import :type.config;
 import :assert;
 import :atomic_platform;
 

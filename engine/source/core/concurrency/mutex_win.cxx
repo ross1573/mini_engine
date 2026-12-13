@@ -4,8 +4,6 @@ module;
 
 export module mini.core:mutex_platform;
 
-import :type;
-
 namespace mini {
 
 using PlatformMutex = SRWLOCK;

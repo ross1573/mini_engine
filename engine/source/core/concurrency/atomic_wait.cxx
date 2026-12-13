@@ -7,7 +7,8 @@ module;
 
 export module mini.core:atomic_wait;
 
-import :type;
+import :type.config;
+import :type.object;
 import :memory_operation;
 import :duration;
 import :clock;
@@ -18,7 +19,7 @@ namespace mini {
 
 constexpr size_t spinWaitCount = 64;
 
-template <TrivialT T>
+template <typename T>
 inline bool atomicLoadCompare(T const volatile* loc, T val, int32 order) noexcept
 {
     T current;
@@ -26,7 +27,7 @@ inline bool atomicLoadCompare(T const volatile* loc, T val, int32 order) noexcep
     return memory::memcomp(addressof(current), addressof(val), sizeof(T)) == 0;
 }
 
-template <TrivialT T>
+template <typename T>
 inline bool atomicSpinWaitLoop(T const volatile* loc, T val, int32 order) noexcept
 {
     Clock::TimePoint start = Clock::now();
@@ -48,7 +49,7 @@ inline bool atomicSpinWaitLoop(T const volatile* loc, T val, int32 order) noexce
     return true;
 }
 
-template <TrivialT T>
+template <typename T>
 inline bool atomicSpinWait(T const volatile* loc, T val, int32 order) noexcept
 {
     if (!atomicLoadCompare(loc, val, order)) {
@@ -137,7 +138,7 @@ public:
 
 export template <typename T>
 inline void __atomic_notify_one(T const volatile* pointer) noexcept
-    requires(!mini::AtomicWaitableT<T>::value)
+    requires(!mini::AtomicWaitableT<T>::value && mini::TriviallyCopyableT<T>)
 {
     mini::AtomicWaitableContext context(pointer);
     constexpr mini::AtomicContention contention = 1;
@@ -148,7 +149,7 @@ inline void __atomic_notify_one(T const volatile* pointer) noexcept
 
 export template <typename T>
 inline void __atomic_notify_all(T const volatile* pointer) noexcept
-    requires(!mini::AtomicWaitableT<T>::value)
+    requires(!mini::AtomicWaitableT<T>::value && mini::TriviallyCopyableT<T>)
 {
     mini::AtomicWaitableContext context(pointer);
     constexpr mini::AtomicContention contention = 1;
@@ -159,7 +160,7 @@ inline void __atomic_notify_all(T const volatile* pointer) noexcept
 
 export template <typename T>
 inline void __atomic_notify_one(T const volatile* pointer) noexcept
-    requires(mini::AtomicWaitableT<T>::value)
+    requires(mini::AtomicWaitableT<T>::value && mini::TriviallyCopyableT<T>)
 {
     mini::AtomicWaitableContext context(pointer);
     mini::AtomicContention const volatile* loc =
@@ -170,6 +171,7 @@ inline void __atomic_notify_one(T const volatile* pointer) noexcept
 
 export template <typename T>
 inline void __atomic_notify_all(T const volatile* pointer) noexcept
+    requires(mini::AtomicWaitableT<T>::value && mini::TriviallyCopyableT<T>)
 {
     mini::AtomicWaitableContext context(pointer);
     mini::AtomicContention const volatile* loc =
@@ -180,7 +182,7 @@ inline void __atomic_notify_all(T const volatile* pointer) noexcept
 
 export template <typename T>
 inline void __atomic_wait(T const volatile* pointer, T old, int order) noexcept
-    requires(!mini::AtomicWaitableT<T>::value)
+    requires(!mini::AtomicWaitableT<T>::value && mini::TriviallyCopyableT<T>)
 {
     mini::AtomicWaitableContext context(pointer);
     mini::AtomicContention contention;
@@ -199,7 +201,7 @@ inline void __atomic_wait(T const volatile* pointer, T old, int order) noexcept
 
 export template <typename T>
 inline void __atomic_wait(T const volatile* pointer, T old, int order) noexcept
-    requires(mini::AtomicWaitableT<T>::value)
+    requires(mini::AtomicWaitableT<T>::value && mini::TriviallyCopyableT<T>)
 {
     mini::AtomicWaitableContext context(pointer);
     mini::AtomicContention const volatile* loc =

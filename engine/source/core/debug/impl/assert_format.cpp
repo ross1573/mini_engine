@@ -1,6 +1,6 @@
 module mini.core;
 
-import :type;
+import :type.config;
 import :cmemory;
 import :string_memory;
 import :assert_format;

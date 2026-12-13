@@ -27,12 +27,4 @@
 #  define BUILTIN_TRAP() raise(SIGTRAP)
 #endif // BUILTIN_TRAP
 
-#if HAS_BUILTIN(__builtin_unreachable)
-#  define BUILTIN_UNREACHABLE() __builtin_unreachable()
-#elif MSVC
-#  define BUILTIN_UNREACHABLE() __assume(false)
-#else
-#  define BUILTIN_UNREACHABLE()
-#endif // BUILTIN_UNREACHABLE
-
 #endif // CONFIG_H

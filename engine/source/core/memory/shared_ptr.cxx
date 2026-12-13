@@ -1,8 +1,9 @@
 export module mini.core:shared_ptr;
 
-import :type;
+import :type.category;
+import :type.convert;
 import :assert;
-import :utility_operation;
+import :swap;
 import :memory_operation;
 import :allocator;
 import :deleter;

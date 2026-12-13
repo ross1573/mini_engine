@@ -4,7 +4,10 @@ module;
 
 export module mini.core:iterator;
 
-import :type;
+import :type.operation;
+import :type.convert;
+import :type.compare;
+import :type.object;
 
 namespace mini {
 
@@ -17,9 +20,9 @@ concept ForwardIteratorT = CopyableT<T> && EqualityComparableT<T> && //
     requires PointerT<typename T::Pointer>;
     requires ReferenceT<typename T::Reference>;
 
-    { iter.valid() } -> ConvertibleToT<bool>;
-    { iter.validWith(other) } -> ConvertibleToT<bool>;
-    { iter.increment() } -> ConvertibleToT<bool>;
+    { iter.valid() } -> BooleanTestableT;
+    { iter.validWith(other) } -> BooleanTestableT;
+    { iter.increment() } -> BooleanTestableT;
 
     { iter.address() } -> SameAsT<typename T::Pointer>;
     { iter.operator->() } -> SameAsT<typename T::Pointer>;
@@ -33,7 +36,7 @@ export template <typename T>
 concept BidrectionalIteratorT = ForwardIteratorT<T> && //
                                 requires(T iter)       //
 {
-    { iter.decrement() } -> ConvertibleToT<bool>;
+    { iter.decrement() } -> BooleanTestableT;
 
     { --iter } -> SameAsT<T &>;
     { iter-- } -> SameAsT<T>;
@@ -43,7 +46,7 @@ export template <typename T>
 concept RandomAccessIteratorT = BidrectionalIteratorT<T> && ComparableT<T> &&    //
                                 requires(T iter, T const citer, offset_t offset) //
 {
-    { iter.advance(offset) } -> ConvertibleToT<bool>;
+    { iter.advance(offset) } -> BooleanTestableT;
 
     { iter += offset } -> SameAsT<T &>;
     { iter -= offset } -> SameAsT<T &>;

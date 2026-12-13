@@ -1,8 +1,9 @@
 export module mini.core:module_system;
 
-import :type;
+import :type.config;
+import :type.category;
+import :type.convert;
 import :assert;
-import :utility_operation;
 import :memory_operation;
 import :array;
 import :format;
@@ -114,11 +115,15 @@ public:
 };
 
 template <typename T>
-concept ModuleInterfaceT = ValueT<T> && ConvertibleToT<T const volatile*, ModuleInterface const volatile*>;
+concept ModuleInterfaceT = //
+    ValueT<T> &&           //
+    ConvertibleToT<T const volatile*, ModuleInterface const volatile*>;
 
 template <typename From, typename To>
-concept RelatedInterfaceToT = ModuleInterfaceT<From> && ModuleInterfaceT<To> &&
-                              ExplicitlyConvertibleToT<From const volatile*, To const volatile*>;
+concept RelatedInterfaceToT = //
+    ModuleInterfaceT<From> && //
+    ModuleInterfaceT<To> &&   //
+    ExplicitlyConvertibleToT<From const volatile*, To const volatile*>;
 
 export template <ModuleInterfaceT T>
 class Module {

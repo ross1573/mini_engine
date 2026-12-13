@@ -18,24 +18,34 @@ module_compile_definitions(mini.core
 
 target_sources(mini.core
 PUBLIC
-    FILE_SET meta TYPE CXX_MODULES
+    FILE_SET type TYPE CXX_MODULES
     FILES
-        meta/type_define.cxx
-        meta/type_traits.cxx
-        meta/type_concepts.cxx
-        meta/type.cxx
-        meta/numeric.cxx
-        meta/ratio.cxx
+        type/type_config.cxx
+        type/type_category.cxx
+        type/type_operation.cxx
+        type/type_convert.cxx
+        type/type_common.cxx
+        type/type_compare.cxx
+        type/type_callable.cxx
+        type/type_assign.cxx
+        type/type_construct.cxx
+        type/type_destruct.cxx
+        type/type_object.cxx
 )
 
 target_sources(mini.core
 PUBLIC
     FILE_SET utility TYPE CXX_MODULES
     FILES
+        utility/forward.cxx
+        utility/move.cxx
+        utility/swap.cxx
+        utility/exchange.cxx
+        utility/declval.cxx
+        utility/unreachable.cxx
         utility/ignore.cxx
         utility/initializer_list.cxx
         utility/source_location.cxx
-        utility/utility_operation.cxx
 )
 
 target_sources(mini.core
@@ -78,6 +88,8 @@ PUBLIC
         math/math_type.cxx
         math/math_operation.cxx
 
+        math/numeric_limit.cxx
+        math/ratio.cxx
         math/color.cxx
         math/rect.cxx
         math/rect_int.cxx
@@ -122,6 +134,7 @@ PUBLIC
     FILES
         string/string_memory.cxx
         string/string_convert.cxx
+        string/string_type.cxx
         string/string_view.cxx
         string/string.cxx
         string/format.cxx

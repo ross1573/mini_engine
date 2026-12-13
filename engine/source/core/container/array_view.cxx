@@ -1,6 +1,7 @@
 export module mini.core:array_view;
 
-import :type;
+import :type.config;
+import :type.convert;
 import :algorithm;
 import :array_iterator;
 import :initializer_list;
@@ -250,7 +251,7 @@ constexpr bool ArrayView<T>::validRange(ConstIterator rangeBegin, ConstIterator 
 {
     size_t beginIdx = static_cast<size_t>(rangeBegin.address() - m_data);
     size_t endIdx = static_cast<size_t>(rangeEnd.address() - m_data);
-    return (beginIdx < m_size) && (endIdx <= m_size);
+    return (beginIdx < m_size) && (endIdx <= m_size) && (beginIdx <= endIdx);
 }
 
 template <typename T>

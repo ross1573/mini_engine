@@ -4,7 +4,6 @@ module;
 
 export module mini.core:math_operation;
 
-import :type;
 import :bit_operation;
 import :memory_operation;
 import :math_type;

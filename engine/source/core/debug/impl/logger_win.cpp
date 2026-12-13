@@ -4,7 +4,8 @@ module;
 
 module mini.core;
 
-import :type;
+import :type.config;
+import :assert;
 import :string_memory;
 import :assert_format;
 import :logger_platform;

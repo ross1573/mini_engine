@@ -1,8 +1,14 @@
 export module mini.core:fixed_queue;
 
-import :type;
+import :type.config;
+import :type.category;
+import :type.construct;
+import :type.compare;
+import :type.object;
+import :assert;
+import :forward;
+import :move;
 import :initializer_list;
-import :utility_operation;
 import :memory_operation;
 import :algorithm;
 import :fixed_buffer;
@@ -458,8 +464,8 @@ constexpr bool FixedQueue<T, N>::validRange(ConstIterator rangeBegin, ConstItera
 {
     size_t bufferBegin = static_cast<size_t>(m_begin);
     size_t bufferEnd = m_begin < m_end ? static_cast<size_t>(m_end) : static_cast<size_t>(m_end) + m_buffer.capacity();
-    return (rangeBegin.m_offset >= bufferBegin && rangeBegin.m_offset < bufferEnd) &&
-           (rangeEnd.m_offset > bufferBegin && rangeEnd.m_offset < bufferEnd + 1);
+    return (rangeBegin.m_offset >= bufferBegin) && (rangeEnd.m_offset <= bufferEnd) &&
+           (rangeBegin.m_offset <= rangeEnd.m_offset);
 }
 
 template <MovableT T, size_t N>

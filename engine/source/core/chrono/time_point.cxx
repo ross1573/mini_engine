@@ -1,6 +1,5 @@
 export module mini.core:time_point;
 
-import :type;
 import :duration;
 
 namespace mini {

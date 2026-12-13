@@ -1,6 +1,6 @@
 export module mini.core:algorithm;
 
-import :type;
+import :type.callable;
 import :iterator;
 import :algorithm_memory;
 
@@ -21,10 +21,6 @@ constexpr bool checkRange(T begin, T end)
 
     if (!begin.validWith(end)) [[unlikely]] {
         return false;
-    }
-
-    if constexpr (BidrectionalIteratorT<T>) {
-        return (end - 1).valid();
     }
 
     return true;

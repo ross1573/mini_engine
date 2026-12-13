@@ -5,7 +5,9 @@ module;
 
 export module mini.core:bit_operation;
 
-import :type;
+import :type.config;
+import :math_type;
+import :numeric_limit;
 import :memory_operation;
 import :bit_base;
 
@@ -23,7 +25,9 @@ constexpr To bitCast(From const& from) noexcept
         return BUILTIN_BIT_CAST(To, from);
     } else {
         To result;
-        BUILTIN_MEMCPY(addressof(from), addressof(result), sizeof(From));
+        memory::memcopy(reinterpret_cast<byte*>(addressof(result)),
+                        reinterpret_cast<byte const*>(addressof(from)),
+                        sizeof(From));
         return result;
     }
 }

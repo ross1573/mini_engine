@@ -1,6 +1,10 @@
 export module mini.core:ptr_iterator;
 
-import :type;
+import :type.config;
+import :type.operation;
+import :type.category;
+import :type.convert;
+import :type.compare;
 import :iterator;
 
 namespace mini {
@@ -12,7 +16,7 @@ private:
     friend class PtrIterator;
 
 public:
-    typedef RemovePtrT<T> Value;
+    typedef RemovePointerT<T> Value;
     typedef Value* Pointer;
     typedef Value& Reference;
 
@@ -122,19 +126,19 @@ constexpr bool PtrIterator<T>::advance(offset_t offset) noexcept
 }
 
 template <PointerT T>
-constexpr RemovePtrT<T>* PtrIterator<T>::operator->() const noexcept
+constexpr RemovePointerT<T>* PtrIterator<T>::operator->() const noexcept
 {
     return m_ptr;
 }
 
 template <PointerT T>
-constexpr RemovePtrT<T>& PtrIterator<T>::operator*() const noexcept
+constexpr RemovePointerT<T>& PtrIterator<T>::operator*() const noexcept
 {
     return *m_ptr;
 }
 
 template <PointerT T>
-constexpr RemovePtrT<T>& PtrIterator<T>::operator[](offset_t offset) const noexcept
+constexpr RemovePointerT<T>& PtrIterator<T>::operator[](offset_t offset) const noexcept
 {
     return *(m_ptr + offset);
 }

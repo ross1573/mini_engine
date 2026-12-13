@@ -1,9 +1,11 @@
 export module mini.core:string_view;
 
-import :type;
+import :type.config;
+import :type.convert;
 import :assert;
 import :cmemory;
 import :algorithm_memory;
+import :string_type;
 import :string_memory;
 import :array_iterator;
 

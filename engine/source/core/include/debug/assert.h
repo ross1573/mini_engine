@@ -41,6 +41,6 @@
               : (::mini::debug::logEnsure(#expr __VA_OPT__(, ) __VA_ARGS__), BUILTIN_TRAP(), true)) [[unlikely]]
 #endif
 
-#define UNSUPPORTED(msg, ...) static_assert(::mini::FalseArgT<__VA_ARGS__>::value, msg)
+#define UNSUPPORTED(msg, ...) static_assert(::mini::always_false_t<__VA_ARGS__>(), msg)
 
 #endif // ASSERTION_H

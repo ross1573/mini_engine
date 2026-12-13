@@ -1,6 +1,6 @@
 export module mini.core:duration;
 
-import :type;
+import :math_type;
 import :ratio;
 
 namespace mini {

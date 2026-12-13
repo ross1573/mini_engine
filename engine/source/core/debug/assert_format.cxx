@@ -1,10 +1,10 @@
 export module mini.core:assert_format;
 
 import fmt;
-import :type;
+import :type.config;
+import :type.convert;
 import :cmemory;
 import :string_memory;
-import :utility_operation;
 import :source_location;
 
 namespace mini::debug {

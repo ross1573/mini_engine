@@ -1,9 +1,12 @@
 export module mini.core:unique_ptr;
 
-import :type;
+import :type.config;
+import :type.category;
+import :type.convert;
+import :type.compare;
 import :assert;
+import :swap;
 import :deleter;
-import :utility_operation;
 import :ptr_view;
 
 namespace mini {

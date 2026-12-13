@@ -4,10 +4,11 @@ module;
 
 export module mini.core:memory_operation;
 
-import :type;
+import :type.operation;
+import :type.construct;
 import :assert;
+import :move;
 import :cmemory;
-import :utility_operation;
 
 namespace mini {
 
@@ -18,9 +19,6 @@ concept IndirectAddressableT = requires(T ele) {
 
 export template <typename T>
 concept AddressableT = PointerT<T> || IndirectAddressableT<T>;
-
-export template <typename T>
-concept DereferencableT = requires(T ele) { *ele; };
 
 export template <AddressableT T>
 constexpr decltype(auto) address(T const& ele) noexcept
@@ -43,7 +41,7 @@ constexpr decltype(auto) addressof(T& ele)
 export template <typename T>
 constexpr decltype(auto) addressof(T const&& rval) = deleted_function("cannot get address of r-value");
 
-export template <PointerT T, PointerT U>
+template <PointerT T, PointerT U>
 constexpr bool pointerOverlapping(T ptr, U begin, U end)
 {
     if consteval {
@@ -53,7 +51,7 @@ constexpr bool pointerOverlapping(T ptr, U begin, U end)
     return (begin <= ptr) && (end > ptr);
 }
 
-export template <PointerT T, PointerT U>
+template <PointerT T, PointerT U>
 constexpr bool pointerOverlapping(T b1, T e1, U b2, U e2)
 {
     if consteval {
@@ -68,15 +66,27 @@ constexpr bool pointerOverlapping(T b1, T e1, U b2, U e2)
 namespace mini::memory {
 
 template <typename T, typename U>
-consteval bool triviallyOperatable()
+consteval bool triviallyCopyConstructible()
 {
     if constexpr (PointerT<T> && PointerT<U>) {
-        using ValueT = RemoveConstT<RemovePtrT<T>>;
-        using ValueU = RemoveConstT<RemovePtrT<U>>;
+        using ValueT = RemoveConstT<RemovePointerT<T>>;
+        using ValueU = RemoveConstT<RemovePointerT<U>>;
 
-        if constexpr (SameAsT<ValueT, ValueU>) {
-            return TrivialT<ValueT> && TrivialT<ValueU>;
-        }
+        return SameAsT<ValueT, ValueU> && TriviallyCopyConstructibleT<ValueT>;
+    }
+
+    // TODO: contiguous iterator case
+    return false;
+}
+
+template <typename T, typename U>
+consteval bool triviallyMoveConstructible()
+{
+    if constexpr (PointerT<T> && PointerT<U>) {
+        using ValueT = RemoveConstT<RemovePointerT<T>>;
+        using ValueU = RemoveConstT<RemovePointerT<U>>;
+
+        return SameAsT<ValueT, ValueU> && TriviallyMoveConstructibleT<ValueT>;
     }
 
     // TODO: contiguous iterator case
@@ -105,7 +115,7 @@ constexpr void constructAt(T* ptr, Args&&... args) noexcept(NoThrowConstructible
     ::new (static_cast<void*>(ptr)) T(forwardCast<Args>(args)...);
 }
 
-export template <NoThrowDefaultConstructibleT T>
+export template <NonArrayT T>
 constexpr void beginLifetime(T* begin, T* end) noexcept
 {
     ASSERT(begin <= end, "invalid range");
@@ -119,7 +129,7 @@ constexpr void beginLifetime(T* begin, T* end) noexcept
     }
 }
 
-export template <NoThrowDefaultConstructibleT T>
+export template <NonArrayT T>
 constexpr void beginLifetime(T* loc) noexcept
 {
     if !consteval {
@@ -134,7 +144,7 @@ constexpr void destructAt(T* ptr) noexcept(DestructibleT<T>)
 {
     ASSERT(ptr != nullptr, "invalid location for object");
 
-    if constexpr (TrivialT<T>) {
+    if constexpr (TriviallyDestructibleT<T>) {
         return;
     }
 
@@ -152,7 +162,7 @@ constexpr void constructRangeArgs(T begin, T end, Args&&... args)
 export template <typename T, typename U>
 constexpr void constructRange(T dest, U begin, U end)
 {
-    if constexpr (triviallyOperatable<T, U>()) {
+    if constexpr (triviallyCopyConstructible<T, U>()) {
         size_t size = static_cast<size_t>(end - begin);
         beginLifetime(dest, dest + size);
         memcopy(dest, begin, size);
@@ -167,7 +177,7 @@ constexpr void constructRange(T dest, U begin, U end)
 export template <typename T, typename U>
 constexpr void constructBackward(T dest, U begin, U end)
 {
-    if constexpr (triviallyOperatable<T, U>()) {
+    if constexpr (triviallyCopyConstructible<T, U>()) {
         size_t size = static_cast<size_t>(end - begin);
         beginLifetime(dest - size, dest);
         memcopyBackward(dest, end, static_cast<size_t>(end - begin));
@@ -182,7 +192,7 @@ constexpr void constructBackward(T dest, U begin, U end)
 export template <typename T, typename U>
 constexpr void moveconstructRange(T dest, U begin, U end)
 {
-    if constexpr (triviallyOperatable<T, U>()) {
+    if constexpr (triviallyMoveConstructible<T, U>()) {
         size_t size = static_cast<size_t>(end - begin);
         beginLifetime(dest, dest + size);
         memcopy(dest, begin, size);
@@ -197,7 +207,7 @@ constexpr void moveconstructRange(T dest, U begin, U end)
 export template <typename T, typename U>
 constexpr void moveconstructBackward(T dest, U begin, U end)
 {
-    if constexpr (triviallyOperatable<T, U>()) {
+    if constexpr (triviallyMoveConstructible<T, U>()) {
         size_t size = static_cast<size_t>(end - begin);
         beginLifetime(dest - size, dest);
         memcopyBackward(dest, end, static_cast<size_t>(end - begin));

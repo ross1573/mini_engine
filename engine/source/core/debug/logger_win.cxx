@@ -1,6 +1,6 @@
 export module mini.core:logger_platform;
 
-import :type;
+import :string_view;
 import :string;
 
 namespace mini {

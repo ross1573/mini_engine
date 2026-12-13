@@ -1,6 +1,7 @@
 export module mini.core:atomic_base;
 
-import :type;
+import :type.construct;
+import :type.assign;
 import :atomic_platform;
 
 namespace mini {

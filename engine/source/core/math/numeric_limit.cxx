@@ -2,44 +2,13 @@ module;
 
 #include <cfloat>
 #include <climits>
-#include <concepts>
-#include <type_traits>
 
-export module mini.core:numeric;
+export module mini.core:numeric_limit;
 
-import :type;
+import :type.config;
+import :math_type;
 
 namespace mini {
-
-export template <typename T>
-concept IntegralT = std::integral<T> && (!SameAsT<T, bool>);
-
-export template <typename T>
-concept FloatingT = std::floating_point<T>;
-
-export template <typename T>
-concept ArithmeticT = IntegralT<T> || FloatingT<T>;
-
-export template <typename T>
-concept SignedT = ArithmeticT<T> && std::is_signed_v<T>;
-
-export template <typename T>
-concept UnsignedT = ArithmeticT<T> && std::is_unsigned_v<T>;
-
-export template <typename T>
-concept SignedIntegralT = IntegralT<T> && SignedT<T>;
-
-export template <typename T>
-concept UnsignedIntegralT = IntegralT<T> && UnsignedT<T>;
-
-export template <typename T>
-concept CharT = AnyOfT<RemoveConstVolatileT<T>, char, wchar_t, char8_t, char16_t, char32_t>;
-
-export template <ArithmeticT T>
-using SignedOfT = std::make_signed_t<T>;
-
-export template <ArithmeticT T>
-using UnsignedOfT = std::make_unsigned_t<T>;
 
 export template <ArithmeticT T>
 class NumericLimit;

@@ -3,9 +3,9 @@ export module mini.core:assert;
 export import :assert_expr;
 export import :assert_format;
 
-import :type;
-import :utility_operation;
 import :source_location;
+import :forward;
+import :unreachable;
 
 namespace mini::debug {
 

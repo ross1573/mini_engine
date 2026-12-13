@@ -13,16 +13,19 @@ module;
 
 export module mini.core:string;
 
-import :type;
+import :type.config;
+import :type.operation;
 import :assert;
-import :numeric;
+import :move;
+import :swap;
+import :numeric_limit;
 import :cmemory;
-import :utility_operation;
 import :memory_operation;
 import :allocator;
 import :trivial_buffer;
 import :fixed_buffer;
 import :array_iterator;
+import :string_type;
 import :string_memory;
 import :string_view;
 
@@ -38,8 +41,10 @@ export using U16String = BasicString<char16>;
 export using U32String = BasicString<char32>;
 
 template <typename T, typename U, typename AllocU>
-concept StringLikeExceptStringT =
-    StringLikeT<T, U> && AllocatorT<AllocU, U> && !SameAsT<RemoveConstVolatileRefT<T>, BasicString<U, AllocU>>;
+concept StringLikeExceptStringT = //
+    StringLikeT<T, U> &&          //
+    AllocatorT<AllocU, U> &&      //
+    !SameAsT<RemoveConstVolatileRefT<T>, BasicString<U, AllocU>>;
 
 template <CharT T, AllocatorT<T> AllocT>
 class BasicString {

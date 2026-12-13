@@ -1,7 +1,7 @@
 export module mini.core:math_base;
 
-import :type;
-import :numeric;
+import :math_type;
+import :numeric_limit;
 
 namespace mini {
 

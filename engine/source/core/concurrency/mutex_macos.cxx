@@ -13,7 +13,7 @@ module;
 
 export module mini.core:mutex_platform;
 
-import :type;
+import :type.config;
 import :assert;
 
 namespace mini {

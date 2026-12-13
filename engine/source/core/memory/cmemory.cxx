@@ -4,11 +4,13 @@ module;
 
 export module mini.core:cmemory;
 
-import :type;
+import :type.config;
+import :type.assign;
+import :type.compare;
 
 namespace mini::memory {
 
-export template <TrivialT T>
+export template <typename T>
 constexpr void memcopy(T* dest, T const* src, size_t len) noexcept
 {
     if !consteval {
@@ -16,12 +18,16 @@ constexpr void memcopy(T* dest, T const* src, size_t len) noexcept
         return;
     }
 
-    for (; len; --len) {
-        *dest++ = *src++;
+    if constexpr (!CopyAssignableT<T>) {
+        UNSUPPORTED("copy assignable is required", T);
+    } else {
+        for (; len; --len) {
+            *dest++ = *src++;
+        }
     }
 }
 
-export template <TrivialT T>
+export template <typename T>
 constexpr void memcopyBackward(T* dest, T const* src, size_t len) noexcept
 {
     if !consteval {
@@ -29,12 +35,16 @@ constexpr void memcopyBackward(T* dest, T const* src, size_t len) noexcept
         return;
     }
 
-    for (; len; --len) {
-        *(--dest) = *(--src);
+    if constexpr (!CopyAssignableT<T>) {
+        UNSUPPORTED("copy assignable is required", T);
+    } else {
+        for (; len; --len) {
+            *(--dest) = *(--src);
+        }
     }
 }
 
-export template <TrivialT T>
+export template <typename T>
 constexpr void memmove(T* dest, T const* src, size_t len) noexcept
 {
     if !consteval {
@@ -49,23 +59,27 @@ constexpr void memmove(T* dest, T const* src, size_t len) noexcept
     }
 }
 
-export template <TrivialT T>
+export template <typename T>
 constexpr int32 memcomp(T const* x, T const* y, size_t len) noexcept
 {
     if !consteval {
         return BUILTIN_MEMCMP(x, y, len * sizeof(T));
     }
 
-    for (; len; --len) {
-        if (*x != *y) {
-            return (*x < *y) ? -1 : 1;
+    if constexpr (!ComparableT<T>) {
+        UNSUPPORTED("comparable is required on non-constant evaluation.", T);
+    } else {
+        for (; len; --len) {
+            if (*x != *y) {
+                return (*x < *y) ? -1 : 1;
+            }
+
+            ++x;
+            ++y;
         }
 
-        ++x;
-        ++y;
+        return 0;
     }
-
-    return 0;
 }
 
 } // namespace mini::memory

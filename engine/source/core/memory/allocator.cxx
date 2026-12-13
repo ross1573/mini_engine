@@ -4,9 +4,10 @@ module;
 
 export module mini.core:allocator;
 
-import :type;
+import :type.config;
+import :type.callable;
 import :assert;
-import :numeric;
+import :numeric_limit;
 import :memory_operation;
 
 namespace mini {
@@ -18,21 +19,26 @@ export template <typename T>
 struct Allocator;
 
 export template <typename T>
-concept UnboundAllocatorT = CopyableT<T> && requires(T alloc, size_t size, T::Pointer loc) {
-    requires !ReferenceT<typename T::Value>;
-    requires PointerT<typename T::Pointer>;
-    requires PointerT<typename T::ConstPointer>;
-
-    { alloc.allocate(size) } -> SameAsT<AllocationResult<typename T::Value>>;
-    { alloc.deallocate(loc, size) };
-};
-
-export template <typename AllocT, typename T>
-concept AllocatorT = UnboundAllocatorT<AllocT> && SameAsT<typename AllocT::Value, T>;
+concept UnboundAllocatorT =               //
+    CopyableT<T> &&                       //
+    !ReferenceT<typename T::Value> &&     //
+    PointerT<typename T::Pointer> &&      //
+    PointerT<typename T::ConstPointer> && //
+    requires(T alloc, size_t size, T::Pointer loc) {
+        { alloc.allocate(size) } -> SameAsT<AllocationResult<typename T::Value>>;
+        { alloc.deallocate(loc, size) };
+    };
 
 export template <typename AllocT, typename T>
-concept NoThrowAllocatorT =
-    AllocatorT<AllocT, T> && NoThrowCopyableT<AllocT> && NoThrowCallableT<decltype(&AllocT::allocate), size_t> &&
+concept AllocatorT =             //
+    UnboundAllocatorT<AllocT> && //
+    SameAsT<typename AllocT::Value, T>;
+
+export template <typename AllocT, typename T>
+concept NoThrowAllocatorT =                                  //
+    AllocatorT<AllocT, T> &&                                 //
+    NoThrowCopyableT<AllocT> &&                              //
+    NoThrowCallableT<decltype(&AllocT::allocate), size_t> && //
     NoThrowCallableT<decltype(&AllocT::deallocate), typename AllocT::Pointer, size_t>;
 
 template <typename AllocT, typename T>
@@ -93,14 +99,14 @@ constexpr void Allocator<T>::deallocate(Pointer loc, size_t size) const noexcept
 }
 
 export template <typename U, typename T>
-constexpr T&& rebind(RemoveRefT<T> const& alloc)
+constexpr T&& rebind(RemoveReferenceT<T> const& alloc)
     requires AllocatorT<T, U>
 {
     return forwardCast<T>(alloc);
 }
 
 export template <typename U, typename T>
-constexpr T&& rebind(RemoveRefT<T>&& alloc)
+constexpr T&& rebind(RemoveReferenceT<T>&& alloc)
     requires AllocatorT<T, U>
 {
     return forwardCast<T>(alloc);
@@ -154,6 +160,8 @@ concept AllocRebindDeclaredT = requires(AllocT alloc) {
 };
 
 export template <typename AllocT, typename U>
-concept RebindableWithT = UnboundAllocatorT<AllocT> && AllocRebindDeclaredT<AllocT, U>;
+concept RebindableWithT =        //
+    UnboundAllocatorT<AllocT> && //
+    AllocRebindDeclaredT<AllocT, U>;
 
 } // namespace mini

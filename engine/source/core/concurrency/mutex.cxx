@@ -1,6 +1,5 @@
 export module mini.core:mutex;
 
-import :type;
 import :mutex_platform;
 
 namespace mini {
