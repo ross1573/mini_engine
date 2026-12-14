@@ -99,21 +99,7 @@ constexpr void Allocator<T>::deallocate(Pointer loc, size_t size) const noexcept
 }
 
 export template <typename U, typename T>
-constexpr T&& rebind(RemoveReferenceT<T> const& alloc)
-    requires AllocatorT<T, U>
-{
-    return forwardCast<T>(alloc);
-}
-
-export template <typename U, typename T>
-constexpr T&& rebind(RemoveReferenceT<T>&& alloc)
-    requires AllocatorT<T, U>
-{
-    return forwardCast<T>(alloc);
-}
-
-export template <typename U, typename T>
-constexpr mini::Allocator<U> rebind(mini::Allocator<T> const& /*unused*/)
+constexpr mini::Allocator<U> rebind(mini::Allocator<T> /*unused*/)
 {
     return mini::Allocator<U>{};
 }
@@ -149,19 +135,14 @@ constexpr Allocator<U> rebind(UnboundAllocator /*unused*/)
     return mini::Allocator<U>{};
 }
 
-export constexpr bool operator==(UnboundAllocator const& /*unused*/, UnboundAllocator const& /*unused*/)
+export constexpr bool operator==(UnboundAllocator /*unused*/, UnboundAllocator /*unused*/)
 {
     return true;
 }
 
 template <typename AllocT, typename U>
-concept AllocRebindDeclaredT = requires(AllocT alloc) {
+concept RebindableWithT = requires(AllocT alloc) {
     { rebind<U>(alloc) } -> AllocatorDecayT<U>;
 };
-
-export template <typename AllocT, typename U>
-concept RebindableWithT =        //
-    UnboundAllocatorT<AllocT> && //
-    AllocRebindDeclaredT<AllocT, U>;
 
 } // namespace mini

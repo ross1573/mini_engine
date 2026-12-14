@@ -7,17 +7,6 @@ using mini::Allocator;
 using mini::rebind;
 using mini::UnboundAllocator;
 
-struct IdentityAlloc {
-    typedef mini::int32 Value;
-    typedef mini::int32* Pointer;
-    typedef mini::int32 const* ConstPointer;
-
-    mini::int32 id = 0;
-
-    constexpr AllocationResult<mini::int32> allocate(mini::size_t size) { return Allocator<mini::int32>{}.allocate(size); }
-    constexpr void deallocate(Pointer ptr, mini::size_t size) { Allocator<mini::int32>{}.deallocate(ptr, size); }
-};
-
 template <typename T>
 struct StatefulAlloc : Allocator<T> {
     mini::int32 id = 0;
@@ -151,21 +140,6 @@ constexpr mini::int32 testRebindOverride()
     return 0;
 }
 
-constexpr mini::int32 testRebindIdentity()
-{
-    IdentityAlloc alloc{.id = 7};
-    IdentityAlloc const& constAlloc = alloc;
-
-    IdentityAlloc copied = rebind<mini::int32>(alloc);
-    IdentityAlloc constCopied = rebind<mini::int32>(constAlloc);
-    IdentityAlloc moved = rebind<mini::int32>(mini::moveCast(alloc));
-    TEST_ENSURE(copied.id == 7);
-    TEST_ENSURE(constCopied.id == 7);
-    TEST_ENSURE(moved.id == 7);
-
-    return 0;
-}
-
 constexpr mini::int32 testEqual()
 {
     TEST_ENSURE(Allocator<mini::int32>{} == Allocator<mini::int32>{});
@@ -210,7 +184,6 @@ int main()
 
     TEST_CONSTEXPR(testRebindAllocator);
     TEST_CONSTEXPR(testRebindOverride);
-    TEST_CONSTEXPR(testRebindIdentity);
 
     TEST_CONSTEXPR(testEqual);
     TEST_CONSTEXPR(testInterchangeable);

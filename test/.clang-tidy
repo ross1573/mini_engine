@@ -5,6 +5,7 @@ Checks: [
   -bugprone-exception-escape,
   -bugprone-assignment-in-if-condition,
   -readability-function-cognitive-complexity,
+  -readability-convert-member-functions-to-static,
   -misc-use-internal-linkage,
   -performance-unnecessary-copy-initialization,
 ]
