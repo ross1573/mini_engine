@@ -339,7 +339,7 @@ constexpr T makeObject(int32 value)
     if constexpr (PointerT<T>) {
         return &testPointerPool[value];
     } else if constexpr (SameAsT<T, TrivialObject>) {
-        return TrivialObject{value, value};
+        return TrivialObject{.x = value, .y = value};
     } else {
         return T(value);
     }

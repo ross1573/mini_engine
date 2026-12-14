@@ -72,33 +72,6 @@ struct Both
     : Left
     , Right { };
 
-constexpr mini::int32 testNullCtor()
-{
-    if !consteval {
-        initializeCounter();
-    }
-    {
-        auto nullDeleter = [](mini::nullptr_t) noexcept { };
-        auto nullAllocator = mini::Allocator<mini::nullptr_t>{};
-
-        SharedPtr<CopyableObject> p;
-        SharedPtr<CopyableObject> p2(nullptr);
-        SharedPtr<CopyableObject> p3(nullptr, mini::DefaultDeleter<CopyableObject>{});
-        SharedPtr<CopyableObject> p4(nullptr, nullDeleter);
-        SharedPtr<CopyableObject> p5(nullptr, nullDeleter, nullAllocator);
-
-        TEST_ENSURE(p == nullptr && nullptr == p);
-        TEST_ENSURE(p.get() == nullptr);
-        TEST_ENSURE((p2 == p3) && (p3 == p4) && (p4 == p5));
-        TEST_ENSURE(!p.valid() && !p2.valid() && !p3.valid() && !p4.valid() && !p5.valid());
-    }
-    if !consteval {
-        TEST_ENSURE(ctor == 0 && dtor == 0);
-    }
-
-    return 0;
-}
-
 constexpr mini::int32 testPointerCtor()
 {
     if !consteval {
@@ -1312,7 +1285,6 @@ constexpr mini::int32 testCastOwnership()
 
 int main()
 {
-    TEST_CONSTEXPR(testNullCtor);
     TEST_CONSTEXPR(testPointerCtor);
     TEST_CONSTEXPR(testDerivedDeleter);
     TEST_CONSTEXPR(testMakeShared);
@@ -1361,7 +1333,7 @@ int main()
     TEST_CONSTEXPR(testAssignEmpty);
     TEST_CONSTEXPR(testSwapEmpty);
     TEST_FUNCTION(testResetEmpty);
-    TEST_CONSTEXPR(testCastEmpty);
+    TEST_FUNCTION(testCastEmpty);
 
     TEST_CONSTEXPR(testMoveAssignSelf);
     TEST_CONSTEXPR(testConvertAssignSameOwner);

@@ -71,7 +71,7 @@ export template <typename T>
 using RemoveVolatileT = std::remove_volatile<T>::type;
 
 export template <typename T>
-using RemoveConstRefT = std::remove_cvref<T>::type;
+using RemoveConstRefT = RemoveConstT<RemoveReferenceT<T>>;
 
 export template <typename T>
 using RemoveConstVolatileT = std::remove_cv<T>::type;

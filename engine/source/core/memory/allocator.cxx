@@ -21,7 +21,7 @@ struct Allocator;
 export template <typename T>
 concept UnboundAllocatorT =               //
     CopyableT<T> &&                       //
-    !ReferenceT<typename T::Value> &&     //
+    NonReferenceT<typename T::Value> &&   //
     PointerT<typename T::Pointer> &&      //
     PointerT<typename T::ConstPointer> && //
     requires(T alloc, size_t size, T::Pointer loc) {
