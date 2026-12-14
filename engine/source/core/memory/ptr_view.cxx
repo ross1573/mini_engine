@@ -185,7 +185,7 @@ template <NonReferenceT U>
 constexpr PtrView<T>& PtrView<T>::operator=(PtrView<U> other) noexcept
     requires ConvertibleToT<U*, T*>
 {
-    m_ptr = static_cast<Pointer>(other.m_ptr);
+    m_ptr = static_cast<Pointer>(other.get());
     return *this;
 }
 
@@ -208,9 +208,9 @@ constexpr bool operator==(PtrView<T> ptr, nullptr_t) noexcept
 }
 
 export template <NonReferenceT T>
-constexpr auto operator<=>(PtrView<T> ptr, nullptr_t) noexcept
+constexpr auto operator<=>(PtrView<T> lhs, nullptr_t) noexcept
 {
-    return ptr.get() <=> nullptr;
+    return lhs.get() <=> static_cast<PtrView<T>::Pointer>(nullptr);
 }
 
 export template <NonReferenceT T, NonReferenceT U>
