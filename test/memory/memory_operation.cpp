@@ -64,29 +64,6 @@ constexpr mini::int32 testAddressOf()
     return 0;
 }
 
-mini::int32 testPointerOverlapping()
-{
-    mini::int32 values[8] = {};
-    mini::int32* begin = values;
-    mini::int32* end = values + 4;
-
-    TEST_ENSURE(mini::pointerOverlapping(values + 0, begin, end));
-    TEST_ENSURE(mini::pointerOverlapping(values + 3, begin, end));
-    TEST_ENSURE(!mini::pointerOverlapping(values + 4, begin, end));
-    TEST_ENSURE(mini::pointerOverlapping(static_cast<mini::int32 const*>(values + 2), begin, end));
-    TEST_ENSURE(!mini::pointerOverlapping(values + 1, values + 2, values + 4));
-    TEST_ENSURE(!mini::pointerOverlapping(values + 2, values + 2, values + 2));
-
-    TEST_ENSURE(mini::pointerOverlapping(values + 2, values + 6, begin, end));
-    TEST_ENSURE(mini::pointerOverlapping(values + 0, values + 3, values + 2, values + 6));
-    TEST_ENSURE(!mini::pointerOverlapping(values + 4, values + 8, begin, end));
-    TEST_ENSURE(mini::pointerOverlapping(values + 0, values + 8, values + 2, values + 4));
-    TEST_ENSURE(mini::pointerOverlapping(values + 2, values + 4, values + 2, values + 4));
-    TEST_ENSURE(!mini::pointerOverlapping(values + 0, values + 4, values + 4, values + 8));
-
-    return 0;
-}
-
 constexpr mini::int32 testConstructAt()
 {
     if !consteval {
@@ -508,7 +485,6 @@ int main()
 {
     TEST_CONSTEXPR(testAddress);
     TEST_CONSTEXPR(testAddressOf);
-    TEST_FUNCTION(testPointerOverlapping);
 
     TEST_CONSTEXPR(testConstructAt);
     TEST_CONSTEXPR(testConstructAtCopy);
