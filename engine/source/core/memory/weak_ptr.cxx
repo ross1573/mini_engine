@@ -3,6 +3,7 @@ export module mini.core:weak_ptr;
 import :type.category;
 import :type.convert;
 import :type.compare;
+import :move;
 import :swap;
 import :shared_counter;
 import :shared_ptr;
@@ -34,13 +35,13 @@ public:
 
     template <NonReferenceT U>
     constexpr WeakPtr(WeakPtr<U> const& other) noexcept
-        requires ConvertibleToT<U*, T*>;
+        requires(SharedPtrPlaceableT<U, T>);
     template <NonReferenceT U>
     constexpr WeakPtr(WeakPtr<U>&& other) noexcept
-        requires ConvertibleToT<U*, T*>;
+        requires(SharedPtrPlaceableT<U, T>);
     template <NonReferenceT U>
     constexpr WeakPtr(SharedPtr<U> const& other) noexcept
-        requires ConvertibleToT<U*, T*>;
+        requires(SharedPtrPlaceableT<U, T>);
 
     [[nodiscard]] constexpr SharedPtr<T> lock() const noexcept;
     [[nodiscard]] constexpr bool valid() const noexcept;
@@ -50,23 +51,23 @@ public:
 
     template <NonReferenceT U>
     [[nodiscard]] constexpr bool ownerEquals(WeakPtr<U> const& other) const noexcept
-        requires EqualityComparableWithT<T*, U*>;
+        requires(EqualityComparableWithT<T*, U*>);
     template <NonReferenceT U>
     [[nodiscard]] constexpr bool ownerEquals(SharedPtr<U> const& other) const noexcept
-        requires EqualityComparableWithT<T*, U*>;
+        requires(EqualityComparableWithT<T*, U*>);
 
     constexpr WeakPtr& operator=(WeakPtr const& other) noexcept;
     constexpr WeakPtr& operator=(WeakPtr&& other) noexcept;
 
     template <NonReferenceT U>
     constexpr WeakPtr& operator=(WeakPtr<U> const& other) noexcept
-        requires ConvertibleToT<U*, T*>;
+        requires(SharedPtrPlaceableT<U, T>);
     template <NonReferenceT U>
     constexpr WeakPtr& operator=(WeakPtr<U>&& other) noexcept
-        requires ConvertibleToT<U*, T*>;
+        requires(SharedPtrPlaceableT<U, T>);
     template <NonReferenceT U>
     constexpr WeakPtr& operator=(SharedPtr<U> const& other) noexcept
-        requires ConvertibleToT<U*, T*>;
+        requires(SharedPtrPlaceableT<U, T>);
 };
 
 template <NonReferenceT T>
@@ -108,7 +109,7 @@ constexpr WeakPtr<T>::WeakPtr(WeakPtr&& other) noexcept
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr WeakPtr<T>::WeakPtr(WeakPtr<U> const& other) noexcept
-    requires ConvertibleToT<U*, T*>
+    requires(SharedPtrPlaceableT<U, T>)
     : m_ptr(static_cast<T*>(other.m_ptr))
     , m_counter(other.m_counter)
 {
@@ -120,7 +121,7 @@ constexpr WeakPtr<T>::WeakPtr(WeakPtr<U> const& other) noexcept
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr WeakPtr<T>::WeakPtr(WeakPtr<U>&& other) noexcept
-    requires ConvertibleToT<U*, T*>
+    requires(SharedPtrPlaceableT<U, T>)
     : m_ptr(static_cast<T*>(other.m_ptr))
     , m_counter(other.m_counter)
 {
@@ -131,7 +132,7 @@ constexpr WeakPtr<T>::WeakPtr(WeakPtr<U>&& other) noexcept
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr WeakPtr<T>::WeakPtr(SharedPtr<U> const& other) noexcept
-    requires ConvertibleToT<U*, T*>
+    requires(SharedPtrPlaceableT<U, T>)
     : m_ptr(static_cast<T*>(other.m_ptr))
     , m_counter(other.m_counter)
 {
@@ -178,7 +179,7 @@ constexpr void WeakPtr<T>::swap(WeakPtr& other) noexcept
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr bool WeakPtr<T>::ownerEquals(WeakPtr<U> const& other) const noexcept
-    requires EqualityComparableWithT<T*, U*>
+    requires(EqualityComparableWithT<T*, U*>)
 {
     return m_counter == other.m_counter;
 }
@@ -186,7 +187,7 @@ constexpr bool WeakPtr<T>::ownerEquals(WeakPtr<U> const& other) const noexcept
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr bool WeakPtr<T>::ownerEquals(SharedPtr<U> const& other) const noexcept
-    requires EqualityComparableWithT<T*, U*>
+    requires(EqualityComparableWithT<T*, U*>)
 {
     return m_counter == other.m_counter;
 }
@@ -194,91 +195,41 @@ constexpr bool WeakPtr<T>::ownerEquals(SharedPtr<U> const& other) const noexcept
 template <NonReferenceT T>
 constexpr WeakPtr<T>& WeakPtr<T>::operator=(WeakPtr const& other) noexcept
 {
-    if (this == addressof(other)) {
-        return *this;
-    }
-
-    if (m_counter != nullptr) {
-        m_counter->releaseWeak();
-    }
-
-    m_ptr = other.m_ptr;
-    m_counter = other.m_counter;
-
-    if (m_counter != nullptr) {
-        m_counter->retainWeak();
-    }
-
+    WeakPtr{other}.swap(*this);
     return *this;
 }
 
 template <NonReferenceT T>
 constexpr WeakPtr<T>& WeakPtr<T>::operator=(WeakPtr&& other) noexcept
 {
-    if (m_counter != nullptr) {
-        m_counter->releaseWeak();
-    }
-
-    m_ptr = other.m_ptr;
-    m_counter = other.m_counter;
-    other.m_ptr = nullptr;
-    other.m_counter = nullptr;
-
+    WeakPtr{moveCast(other)}.swap(*this);
     return *this;
 }
 
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr WeakPtr<T>& WeakPtr<T>::operator=(WeakPtr<U> const& other) noexcept
-    requires ConvertibleToT<U*, T*>
+    requires(SharedPtrPlaceableT<U, T>)
 {
-    if (m_counter != nullptr) {
-        m_counter->releaseWeak();
-    }
-
-    m_ptr = static_cast<T*>(other.m_ptr);
-    m_counter = other.m_counter;
-
-    if (m_counter != nullptr) {
-        m_counter->retainWeak();
-    }
-
+    WeakPtr{other}.swap(*this);
     return *this;
 }
 
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr WeakPtr<T>& WeakPtr<T>::operator=(WeakPtr<U>&& other) noexcept
-    requires ConvertibleToT<U*, T*>
+    requires(SharedPtrPlaceableT<U, T>)
 {
-    if (m_counter != nullptr) {
-        m_counter->releaseWeak();
-    }
-
-    m_ptr = static_cast<T*>(other.m_ptr);
-    m_counter = other.m_counter;
-    other.m_ptr = nullptr;
-    other.m_counter = nullptr;
-
+    WeakPtr{moveCast(other)}.swap(*this);
     return *this;
 }
 
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr WeakPtr<T>& WeakPtr<T>::operator=(SharedPtr<U> const& other) noexcept
-    requires ConvertibleToT<U*, T*>
+    requires(SharedPtrPlaceableT<U, T>)
 {
-    if (m_counter != nullptr) {
-        m_counter->releaseWeak();
-    }
-
-    m_ptr = static_cast<T*>(other.m_ptr);
-    m_counter = other.m_counter;
-
-    if (m_counter != nullptr) {
-        m_counter->retainWeak();
-    }
-
+    WeakPtr{other}.swap(*this);
     return *this;
 }
 

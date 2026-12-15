@@ -4,6 +4,7 @@ import :type.category;
 import :type.operation;
 import :type.convert;
 import :assert;
+import :move;
 import :swap;
 import :memory_operation;
 import :allocator;
@@ -158,21 +159,19 @@ public:
         requires(SharedPtrPlaceableT<U, T>);
     template <typename U>
     explicit constexpr SharedPtr(U* ptr) noexcept
-        requires(SharedPtrPlaceableT<U, T>);
+        requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DefaultDeleter<U>>);
+    constexpr SharedPtr(nullptr_t) noexcept;
     template <NonReferenceT U>
     constexpr SharedPtr(SharedPtr<U> const& other, Pointer ptr) noexcept;
     template <NonReferenceT U>
     constexpr SharedPtr(SharedPtr<U>&& other, Pointer ptr) noexcept;
 
-    template <typename DelArgT = DefaultDeleter<T>, typename AllocArgT = UnboundAllocator>
-    constexpr SharedPtr(nullptr_t, DelArgT const& deleter = {}, AllocArgT const& allocator = {}) noexcept
-        requires(SharedBlockPlaceableT<T, DelArgT, AllocArgT>);
     template <typename U, typename DelArgT>
     constexpr SharedPtr(U* ptr, DelArgT&& deleter) noexcept
-        requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<T, DelArgT>);
+        requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DelArgT>);
     template <typename U, typename DelArgT, typename AllocArgT>
-    constexpr SharedPtr(U* ptr, DelArgT&& deleter, AllocArgT&& allocator)
-        requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<T, DelArgT, AllocArgT>);
+    constexpr SharedPtr(U* ptr, DelArgT&& deleter, AllocArgT&& allocator) noexcept
+        requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DelArgT, AllocArgT>);
 
     [[nodiscard]] constexpr Pointer get() const noexcept;
     [[nodiscard]] constexpr bool valid() const noexcept;
@@ -181,13 +180,13 @@ public:
     constexpr void reset() noexcept;
     template <typename U>
     constexpr void reset(U* ptr) noexcept
-        requires(SharedPtrPlaceableT<U, T>);
+        requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DefaultDeleter<U>>);
     template <typename U, typename DelArgT>
     constexpr void reset(U* ptr, DelArgT&& deleter) noexcept
-        requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<T, DelArgT>);
+        requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DelArgT>);
     template <typename U, typename DelArgT, typename AllocArgT>
-    constexpr void reset(U* ptr, DelArgT&& deleter, AllocArgT&& allocator)
-        requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<T, DelArgT, AllocArgT>);
+    constexpr void reset(U* ptr, DelArgT&& deleter, AllocArgT&& allocator) noexcept
+        requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DelArgT, AllocArgT>);
 
     template <NonReferenceT U>
     [[nodiscard]] constexpr bool equals(SharedPtr<U> const& other) const noexcept
@@ -213,11 +212,12 @@ public:
         requires(SharedPtrPlaceableT<U, T>);
 
 private:
-    template <typename AllocArgT, typename DelArgT>
-    constexpr void allocateBlock(T* ptr, AllocArgT&& allocator, DelArgT&& deleter)
-        requires(SharedBlockPlaceableT<T, DelArgT, AllocArgT>);
+    template <typename U, typename AllocArgT, typename DelArgT>
+    constexpr void allocateBlock(U* ptr, AllocArgT&& allocator, DelArgT&& deleter) noexcept
+        requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DelArgT, AllocArgT>);
     template <typename AllocArgT, typename... Args>
     constexpr void allocateInplaceBlock(AllocArgT&& allocator, Args&&... args)
+        noexcept(NoThrowConstructibleFromT<T, Args...>)
         requires(InplaceSharedBlockPlaceableT<T, AllocArgT>);
 
     template <NonReferenceT U, typename AllocArgT, typename... Args>
@@ -287,16 +287,27 @@ constexpr SharedPtr<T>::SharedPtr(SharedPtr<U>&& other) noexcept
 template <NonReferenceT T>
 template <typename U>
 constexpr SharedPtr<T>::SharedPtr(U* ptr) noexcept
-    requires(SharedPtrPlaceableT<U, T>)
+    requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DefaultDeleter<U>>)
+    : m_ptr(nullptr)
+    , m_counter(nullptr)
 {
-    allocateBlock(static_cast<SharedPtr<T>::Pointer>(ptr), UnboundAllocator{}, DefaultDeleter<T>{});
+    if (ptr != nullptr) {
+        allocateBlock(ptr, UnboundAllocator{}, DefaultDeleter<U>{});
+    }
+}
+
+template <NonReferenceT T>
+constexpr SharedPtr<T>::SharedPtr(nullptr_t) noexcept
+    : m_ptr(nullptr)
+    , m_counter(nullptr)
+{
 }
 
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr SharedPtr<T>::SharedPtr(SharedPtr<U> const& other, Pointer ptr) noexcept
     : m_ptr(ptr)
-    , m_counter(other.m_counter)
+    , m_counter(ptr == nullptr ? nullptr : other.m_counter)
 {
     if (m_counter != nullptr) {
         m_counter->retain();
@@ -307,35 +318,40 @@ template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr SharedPtr<T>::SharedPtr(SharedPtr<U>&& other, Pointer ptr) noexcept
     : m_ptr(ptr)
-    , m_counter(other.m_counter)
+    , m_counter(nullptr)
 {
+    if (ptr != nullptr) {
+        m_counter = other.m_counter;
+    } else if (other.m_counter != nullptr) {
+        other.m_counter->release();
+    }
+
     other.m_ptr = nullptr;
     other.m_counter = nullptr;
 }
 
 template <NonReferenceT T>
-template <typename DelArgT, typename AllocArgT>
-constexpr SharedPtr<T>::SharedPtr(nullptr_t, DelArgT const& /*unused*/, AllocArgT const& /*unused*/) noexcept
-    requires(SharedBlockPlaceableT<T, DelArgT, AllocArgT>)
+template <typename U, typename DelArgT>
+constexpr SharedPtr<T>::SharedPtr(U* ptr, DelArgT&& del) noexcept
+    requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DelArgT>)
     : m_ptr(nullptr)
     , m_counter(nullptr)
 {
-}
-
-template <NonReferenceT T>
-template <typename U, typename DelArgT>
-constexpr SharedPtr<T>::SharedPtr(U* ptr, DelArgT&& del) noexcept
-    requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<T, DelArgT>)
-{
-    allocateBlock(static_cast<SharedPtr<T>::Pointer>(ptr), UnboundAllocator{}, forwardCast<DelArgT>(del));
+    if (ptr != nullptr) {
+        allocateBlock(ptr, UnboundAllocator{}, forwardCast<DelArgT>(del));
+    }
 }
 
 template <NonReferenceT T>
 template <typename U, typename DelArgT, typename AllocArgT>
-constexpr SharedPtr<T>::SharedPtr(U* ptr, DelArgT&& del, AllocArgT&& alloc)
-    requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<T, DelArgT, AllocArgT>)
+constexpr SharedPtr<T>::SharedPtr(U* ptr, DelArgT&& del, AllocArgT&& alloc) noexcept
+    requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DelArgT, AllocArgT>)
+    : m_ptr(nullptr)
+    , m_counter(nullptr)
 {
-    allocateBlock(static_cast<SharedPtr<T>::Pointer>(ptr), forwardCast<AllocArgT>(alloc), forwardCast<DelArgT>(del));
+    if (ptr != nullptr) {
+        allocateBlock(ptr, forwardCast<AllocArgT>(alloc), forwardCast<DelArgT>(del));
+    }
 }
 
 template <NonReferenceT T>
@@ -378,37 +394,25 @@ constexpr void SharedPtr<T>::reset() noexcept
 template <NonReferenceT T>
 template <typename U>
 constexpr void SharedPtr<T>::reset(U* ptr) noexcept
-    requires(SharedPtrPlaceableT<U, T>)
+    requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DefaultDeleter<U>>)
 {
-    if (m_counter) {
-        m_counter->release();
-    }
-
-    allocateBlock(static_cast<SharedPtr<T>::Pointer>(ptr), UnboundAllocator{}, DefaultDeleter<T>{});
+    SharedPtr(ptr).swap(*this);
 }
 
 template <NonReferenceT T>
 template <typename U, typename DelArgT>
 constexpr void SharedPtr<T>::reset(U* ptr, DelArgT&& del) noexcept
-    requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<T, DelArgT>)
+    requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DelArgT>)
 {
-    if (m_counter) {
-        m_counter->release();
-    }
-
-    allocateBlock(static_cast<SharedPtr<T>::Pointer>(ptr), UnboundAllocator{}, forwardCast<DelArgT>(del));
+    SharedPtr(ptr, forwardCast<DelArgT>(del)).swap(*this);
 }
 
 template <NonReferenceT T>
 template <typename U, typename DelArgT, typename AllocArgT>
-constexpr void SharedPtr<T>::reset(U* ptr, DelArgT&& del, AllocArgT&& alloc)
-    requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<T, DelArgT, AllocArgT>)
+constexpr void SharedPtr<T>::reset(U* ptr, DelArgT&& del, AllocArgT&& alloc) noexcept
+    requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DelArgT, AllocArgT>)
 {
-    if (m_counter) {
-        m_counter->release();
-    }
-
-    allocateBlock(static_cast<SharedPtr<T>::Pointer>(ptr), forwardCast<AllocArgT>(alloc), forwardCast<DelArgT>(del));
+    SharedPtr(ptr, forwardCast<DelArgT>(del), forwardCast<AllocArgT>(alloc)).swap(*this);
 }
 
 template <NonReferenceT T>
@@ -429,14 +433,14 @@ constexpr bool SharedPtr<T>::ownerEquals(SharedPtr<U> const& other) const noexce
 template <NonReferenceT T>
 constexpr SharedPtr<T>::Pointer SharedPtr<T>::operator->() const noexcept
 {
-    ASSERT(valid(), "deference on invalid object pointer");
+    ASSERT(valid(), "dereference on invalid object pointer");
     return m_ptr;
 }
 
 template <NonReferenceT T>
 constexpr SharedPtr<T>::Reference SharedPtr<T>::operator*() const noexcept
 {
-    ASSERT(valid(), "deference on invalid object pointer");
+    ASSERT(valid(), "dereference on invalid object pointer");
     return *m_ptr;
 }
 
@@ -451,24 +455,21 @@ constexpr SharedPtr<T>::operator PtrView<U>() const noexcept
 template <NonReferenceT T>
 constexpr SharedPtr<T>& SharedPtr<T>::operator=(nullptr_t) noexcept
 {
-    SharedPtr tmp{nullptr};
-    tmp.swap(*this);
+    reset();
     return *this;
 }
 
 template <NonReferenceT T>
 constexpr SharedPtr<T>& SharedPtr<T>::operator=(SharedPtr const& other) noexcept
 {
-    SharedPtr tmp{other};
-    tmp.swap(*this);
+    SharedPtr{other}.swap(*this);
     return *this;
 }
 
 template <NonReferenceT T>
 constexpr SharedPtr<T>& SharedPtr<T>::operator=(SharedPtr&& other) noexcept
 {
-    SharedPtr tmp{moveCast(other)};
-    tmp.swap(*this);
+    SharedPtr{moveCast(other)}.swap(*this);
     return *this;
 }
 
@@ -477,8 +478,7 @@ template <typename U>
 constexpr SharedPtr<T>& SharedPtr<T>::operator=(SharedPtr<U> const& other) noexcept
     requires(SharedPtrPlaceableT<U, T>)
 {
-    SharedPtr tmp{other};
-    tmp.swap(*this);
+    SharedPtr{other}.swap(*this);
     return *this;
 }
 
@@ -487,19 +487,18 @@ template <typename U>
 constexpr SharedPtr<T>& SharedPtr<T>::operator=(SharedPtr<U>&& other) noexcept
     requires(SharedPtrPlaceableT<U, T>)
 {
-    SharedPtr tmp{moveCast(other)};
-    tmp.swap(*this);
+    SharedPtr{moveCast(other)}.swap(*this);
     return *this;
 }
 
 template <NonReferenceT T>
-template <typename AllocArgT, typename DelArgT>
-constexpr void SharedPtr<T>::allocateBlock(T* ptr, AllocArgT&& alloc, DelArgT&& del)
-    requires(SharedBlockPlaceableT<T, DelArgT, AllocArgT>)
+template <typename U, typename AllocArgT, typename DelArgT>
+constexpr void SharedPtr<T>::allocateBlock(U* ptr, AllocArgT&& alloc, DelArgT&& del) noexcept
+    requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DelArgT, AllocArgT>)
 {
     using AllocT = RemoveConstRefT<AllocArgT>;
     using DelT = RemoveConstRefT<DelArgT>;
-    using Block = SharedBlock<T, AllocT, DelT>;
+    using Block = SharedBlock<U, AllocT, DelT>;
     using mini::rebind;
 
     AllocT tmpAlloc = alloc;
@@ -507,13 +506,14 @@ constexpr void SharedPtr<T>::allocateBlock(T* ptr, AllocArgT&& alloc, DelArgT&& 
     AllocationResult<Block> result = blockAlloc.allocate(1);
 
     memory::constructAt(result.pointer, ptr, forwardCast<AllocArgT>(alloc), forwardCast<DelArgT>(del));
-    m_ptr = ptr;
+    m_ptr = static_cast<T*>(ptr);
     m_counter = result.pointer;
 }
 
 template <NonReferenceT T>
 template <typename AllocArgT, typename... Args>
 constexpr void SharedPtr<T>::allocateInplaceBlock(AllocArgT&& alloc, Args&&... args)
+    noexcept(NoThrowConstructibleFromT<T, Args...>)
     requires(InplaceSharedBlockPlaceableT<T, AllocArgT>)
 {
     using AllocT = RemoveConstRefT<AllocArgT>;
@@ -524,7 +524,13 @@ constexpr void SharedPtr<T>::allocateInplaceBlock(AllocArgT&& alloc, Args&&... a
     auto blockAlloc = rebind<Block>(moveCast(tmpAlloc));
     AllocationResult<Block> result = blockAlloc.allocate(1);
 
-    memory::constructAt(result.pointer, forwardCast<AllocArgT>(alloc), forwardCast<Args>(args)...);
+    try {
+        memory::constructAt(result.pointer, forwardCast<AllocArgT>(alloc), forwardCast<Args>(args)...);
+    } catch (...) {
+        blockAlloc.deallocate(result.pointer, 1);
+        throw;
+    }
+
     m_ptr = result.pointer->get();
     m_counter = result.pointer;
 }
@@ -567,13 +573,13 @@ constexpr auto operator<=>(SharedPtr<T> const& lhs, SharedPtr<U> const& rhs) noe
 }
 
 export template <NonReferenceT T>
-constexpr bool operator==(SharedPtr<T> const ptr, nullptr_t) noexcept
+constexpr bool operator==(SharedPtr<T> const& ptr, nullptr_t) noexcept
 {
     return ptr.get() == nullptr;
 }
 
 export template <NonReferenceT T>
-constexpr auto operator<=>(SharedPtr<T> const ptr, nullptr_t) noexcept
+constexpr auto operator<=>(SharedPtr<T> const& ptr, nullptr_t) noexcept
 {
     return ptr.get() <=> static_cast<SharedPtr<T>::Pointer>(nullptr);
 }

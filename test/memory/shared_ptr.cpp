@@ -919,32 +919,6 @@ constexpr mini::int32 testValid()
     return 0;
 }
 
-constexpr mini::int32 testNullPointerOwned()
-{
-    mini::int32 calls = 0;
-    {
-        SharedPtr<Base> p(static_cast<Base*>(nullptr), BaseDeleter{&calls});
-        TEST_ENSURE(!p.valid());
-        TEST_ENSURE(p == nullptr);
-        TEST_ENSURE(!p.ownerEquals(SharedPtr<Base>()));
-
-        SharedPtr<Base> copied = p;
-        TEST_ENSURE(copied.ownerEquals(p));
-
-        p.reset();
-        TEST_ENSURE(calls == 0);
-    }
-    TEST_ENSURE(calls == 1);
-
-    SharedPtr<CopyableObject> owned(static_cast<CopyableObject*>(nullptr));
-    TEST_ENSURE(!owned.valid());
-    TEST_ENSURE(owned.get() == nullptr);
-    owned.reset();
-    TEST_ENSURE(!owned.valid());
-
-    return 0;
-}
-
 constexpr mini::int32 testEmptyCopyMove()
 {
     SharedPtr<CopyableObject> empty;
@@ -1328,7 +1302,6 @@ int main()
     TEST_CONSTEXPR(testPtrView);
     TEST_CONSTEXPR(testValid);
 
-    TEST_CONSTEXPR(testNullPointerOwned);
     TEST_CONSTEXPR(testEmptyCopyMove);
     TEST_CONSTEXPR(testAssignEmpty);
     TEST_CONSTEXPR(testSwapEmpty);
