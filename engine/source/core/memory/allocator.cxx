@@ -58,6 +58,13 @@ struct Allocator {
 
     [[nodiscard]] constexpr AllocationResult<T> allocate(size_t size) const noexcept;
     constexpr void deallocate(Pointer loc, size_t size) const noexcept;
+
+private:
+    template <typename... Args>
+    [[nodiscard]] AllocationResult<T> operatorNew(size_t size, Args&&... args) const noexcept;
+
+    template <typename... Args>
+    void operatorDelete(Pointer loc, size_t size, Args&&... args) const noexcept;
 };
 
 template <typename T>
@@ -68,34 +75,56 @@ constexpr AllocationResult<T> Allocator<T>::allocate(size_t size) const noexcept
         return {.pointer = ptr, .capacity = size};
     }
 
-    size_t bytes = size * sizeof(T);
     try {
-        Pointer ptr = static_cast<T*>(BUILTIN_OPERATOR_NEW(bytes));
-        return {.pointer = ptr, .capacity = size};
+        if constexpr (alignof(T) > 16) { // TODO: move this value to config
+            return operatorNew(size, std::align_val_t{alignof(T)});
+        }
+
+        return operatorNew(size);
     } catch (...) {
-        ASSERT(false, "allocate of {}({}*{}) failed. possible out-of-memory", bytes, size, sizeof(T));
+        ASSERT(false, "allocate of {}*{} failed. possible out-of-memory", size, sizeof(T));
     }
 
     return {.pointer = nullptr, .capacity = size};
 }
 
 template <typename T>
-constexpr void Allocator<T>::deallocate(Pointer loc, size_t size) const noexcept
+constexpr void Allocator<T>::deallocate(Pointer ptr, size_t size) const noexcept
 {
     if consteval {
-        if (loc == nullptr) {
+        if (ptr == nullptr) {
             return;
         }
 
-        CONSTEXPR_DEALLOC(T, loc, size);
+        CONSTEXPR_DEALLOC(T, ptr, size);
         return;
     }
 
     try {
-        BUILTIN_OPERATOR_DELETE(static_cast<void*>(loc));
+        if constexpr (alignof(T) > 16) { // TODO: move this value to config
+            operatorDelete(ptr, size, std::align_val_t{alignof(T)});
+        } else {
+            operatorDelete(ptr, size);
+        }
     } catch (...) {
-        ASSERT(false, "deallocate failed");
+        ASSERT(false, "deallocate failed on {}", static_cast<void*>(ptr));
     }
+}
+
+template <typename T>
+template <typename... Args>
+AllocationResult<T> Allocator<T>::operatorNew(size_t size, Args&&... args) const noexcept
+{
+    size_t bytes = size * sizeof(T);
+    Pointer ptr = static_cast<T*>(BUILTIN_OPERATOR_NEW(bytes, forwardCast<Args>(args)...));
+    return {.pointer = ptr, .capacity = size};
+}
+
+template <typename T>
+template <typename... Args>
+void Allocator<T>::operatorDelete(Pointer loc, [[maybe_unused]] size_t size, Args&&... args) const noexcept
+{
+    BUILTIN_OPERATOR_DELETE(static_cast<void*>(loc), forwardCast<Args>(args)...);
 }
 
 export template <typename U, typename T>
