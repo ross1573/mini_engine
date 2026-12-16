@@ -357,34 +357,6 @@ template <NonReferenceT T, typename... Args>
     requires DerivedFromT<T, IUnknown>
 SharedPtr<T> makeShared(Args&&...) = deleted_function("COM interface should not be constructed directly");
 
-template <NonReferenceT T, NonReferenceT U>
-inline constexpr bool operator==(SharedPtr<T> const& l, SharedPtr<U> const& r) noexcept
-    requires DerivedFromT<T, IUnknown> && DerivedFromT<U, IUnknown> && EqualityComparableWithT<T*, U*>
-{
-    return l.get() == r.get();
-}
-
-template <NonReferenceT T, NonReferenceT U>
-inline constexpr auto operator<=>(SharedPtr<T> const& l, SharedPtr<U> const& r) noexcept
-    requires DerivedFromT<T, IUnknown> && DerivedFromT<U, IUnknown> && ThreeWayComparableWithT<T*, U*>
-{
-    return l.Get <=> r.get();
-}
-
-template <NonReferenceT T>
-inline constexpr auto operator==(SharedPtr<T> const s, nullptr_t) noexcept
-    requires DerivedFromT<T, IUnknown>
-{
-    return s.get() == nullptr;
-}
-
-template <NonReferenceT T>
-inline constexpr auto operator<=>(SharedPtr<T> const s, nullptr_t) noexcept
-    requires DerivedFromT<T, IUnknown>
-{
-    return s.get() <=> nullptr;
-}
-
 template <NonReferenceT T>
 inline constexpr SharedPtr<T> transfer(T* other) noexcept
     requires DerivedFromT<T, IUnknown>
@@ -397,20 +369,6 @@ inline constexpr SharedPtr<T> transfer(U* other) noexcept
     requires DerivedFromT<T, IUnknown> && DerivedFromT<U, IUnknown>
 {
     return SharedPtr<T>(SharedPtr<T>{}, static_cast<T*>(other));
-}
-
-template <NonReferenceT T, NonReferenceT U>
-inline constexpr SharedPtr<T> staticCast(SharedPtr<U> const& other) noexcept
-    requires DerivedFromT<T, IUnknown> && DerivedFromT<U, IUnknown>
-{
-    return SharedPtr<T>(other, static_cast<T*>(other.get()));
-}
-
-template <NonReferenceT T, NonReferenceT U>
-inline constexpr SharedPtr<T> staticCast(SharedPtr<U>&& other)
-    requires DerivedFromT<T, IUnknown> && DerivedFromT<U, IUnknown>
-{
-    return SharedPtr<T>(moveCast(other), static_cast<T*>(other.get()));
 }
 
 template <NonReferenceT T, NonReferenceT U>
