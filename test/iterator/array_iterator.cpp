@@ -1,7 +1,3 @@
-#include <compare>
-
-#include "test_macro.h"
-
 import mini.test;
 
 using mini::ArrayIterator;
@@ -53,11 +49,13 @@ typedef MockArray<mini::int32>::ConstIterator IntConstIterator;
 template <typename T>
 [[no_inline]] constexpr mini::int32 testAccess()
 {
+    TestCounter counter;
+
     T data[] = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
-        makeObject<T>(4),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
+        makeObject<T>(4, &counter),
     };
     MockArray<T> array(data, 4);
 
@@ -65,28 +63,24 @@ template <typename T>
     TEST_ENSURE(iter.address() == data);
     TEST_ENSURE(iter.operator->() == data);
     TEST_ENSURE(&*iter == data);
-    TEST_ENSURE(*iter == makeObject<T>(1));
-    TEST_ENSURE(iter[0] == makeObject<T>(1));
-    TEST_ENSURE(iter[3] == makeObject<T>(4));
+    TEST_ENSURE(*iter == makeObject<T>(1, &counter));
+    TEST_ENSURE(iter[0] == makeObject<T>(1, &counter));
+    TEST_ENSURE(iter[3] == makeObject<T>(4, &counter));
     TEST_ENSURE(&iter[2] == data + 2);
 
     typename MockArray<T>::Iterator last = array.at(3);
-    TEST_ENSURE(last[-3] == makeObject<T>(1));
+    TEST_ENSURE(last[-3] == makeObject<T>(1, &counter));
     TEST_ENSURE(&last[-1] == data + 2);
 
-    *iter = makeObject<T>(5);
-    TEST_ENSURE(data[0] == makeObject<T>(5));
-    iter[1] = makeObject<T>(6);
-    TEST_ENSURE(data[1] == makeObject<T>(6));
+    *iter = makeObject<T>(5, &counter);
+    TEST_ENSURE(data[0] == makeObject<T>(5, &counter));
+    iter[1] = makeObject<T>(6, &counter);
+    TEST_ENSURE(data[1] == makeObject<T>(6, &counter));
 
     MockArray<T> const& constArray = array;
     typename MockArray<T>::ConstIterator citer = constArray.begin();
-    TEST_ENSURE(*citer == makeObject<T>(5));
-    TEST_ENSURE(citer[3] == makeObject<T>(4));
-
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
-    }
+    TEST_ENSURE(*citer == makeObject<T>(5, &counter));
+    TEST_ENSURE(citer[3] == makeObject<T>(4, &counter));
 
     return 0;
 }
@@ -138,6 +132,15 @@ template <typename T>
     TEST_ENSURE(!array.at(2).validWith(array.at(1)));
     TEST_ENSURE(!array.begin().validWith(array.end() + 1));
 
+    MockArray<mini::int32> const& constArray = array;
+    TEST_ENSURE(constArray.begin().valid());
+    TEST_ENSURE(!constArray.end().valid());
+    TEST_ENSURE(constArray.begin().validWith(constArray.end()));
+    TEST_ENSURE((constArray.begin() + 1).validWith(constArray.begin() + 2));
+    TEST_ENSURE(!constArray.end().validWith(constArray.begin()));
+    TEST_ENSURE(!(constArray.begin() + 2).validWith(constArray.begin() + 1));
+    TEST_ENSURE(!constArray.begin().validWith(constArray.end() + 1));
+
     return 0;
 }
 
@@ -151,6 +154,14 @@ template <typename T>
     TEST_ENSURE(iter == array.end());
     TEST_ENSURE(iter.reset());
     TEST_ENSURE(iter == array.begin());
+
+    MockArray<mini::int32> const& constArray = array;
+    IntConstIterator citer = constArray.begin() + 1;
+    TEST_ENSURE(citer.finish());
+    TEST_ENSURE(citer == constArray.end());
+    TEST_ENSURE(citer.reset());
+    TEST_ENSURE(citer == constArray.begin());
+    TEST_ENSURE(*citer == 1);
 
     return 0;
 }
@@ -242,9 +253,9 @@ template <typename T>
     TEST_ENSURE(second >= cfirst);
     TEST_ENSURE(cfirst < second);
 
-    TEST_ENSURE((first <=> second) == std::strong_ordering::less);
-    TEST_ENSURE((second <=> first) == std::strong_ordering::greater);
-    TEST_ENSURE((first <=> cfirst) == std::strong_ordering::equal);
+    TEST_ENSURE((first <=> second) < 0);
+    TEST_ENSURE((second <=> first) > 0);
+    TEST_ENSURE((first <=> cfirst) == 0);
 
     return 0;
 }
@@ -274,7 +285,6 @@ template <typename T>
     TEST_ENSURE(assigned.valid());
 
     Derived derived[2] = {};
-    derived[1].value = 7;
     MockArray<Derived> derivedArray(derived, 2);
     ArrayIterator<Base, MockArray<Derived>> base = derivedArray.at(1);
     TEST_ENSURE(base.address() == derived + 1);
@@ -368,9 +378,6 @@ int main()
     TEST_CONSTEXPR(testDefaultMove);
     TEST_CONSTEXPR(testCheckedMove);
     TEST_CONSTEXPR(testEmpty);
-
-    TEST_ENSURE(aliveCount == 0);
-    TEST_ENSURE(violationCount == 0);
 
     return 0;
 }

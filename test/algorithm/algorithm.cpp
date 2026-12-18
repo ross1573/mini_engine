@@ -1,5 +1,3 @@
-#include "test_macro.h"
-
 import mini.test;
 
 using mini::ArrayView;
@@ -16,12 +14,25 @@ template <typename T>
 using ConstIter = PtrIterator<T const*>;
 
 template <typename T>
+using MoveIter = mini::MoveIterator<Iter<T>>;
+
+template <typename T>
 constexpr T makeValue(mini::int32 value)
 {
     if constexpr (mini::SameAsT<T, View>) {
         return View(viewPool, static_cast<mini::size_t>(value));
     } else {
         return makeObject<T>(value);
+    }
+}
+
+template <typename T>
+constexpr T makeValue(mini::int32 value, TestCounter* counter)
+{
+    if constexpr (mini::SameAsT<T, View>) {
+        return View(viewPool, static_cast<mini::size_t>(value));
+    } else {
+        return makeObject<T>(value, counter);
     }
 }
 
@@ -47,46 +58,42 @@ struct IntPredicate {
 template <typename T>
 [[no_inline]] constexpr mini::int32 testCopyRange()
 {
-    TEST_ENSURE((CopyRangeT<Iter<T>, ConstIter<T>>));
+    TestCounter counter;
 
-    if constexpr (CopyRangeT<Iter<T>, ConstIter<T>>) {
-        T src[] = {
-            makeValue<T>(1),
-            makeValue<T>(2),
-            makeValue<T>(3),
-            makeValue<T>(4),
-        };
-        T dest[] = {
-            makeValue<T>(0),
-            makeValue<T>(0),
-            makeValue<T>(0),
-            makeValue<T>(0),
-        };
+    static_assert(CopyRangeT<Iter<T>, ConstIter<T>>);
 
-        mini::copyRange(Iter<T>(dest), ConstIter<T>(src), ConstIter<T>(src + 4));
-        for (mini::int32 i = 0; i < 4; ++i) {
-            TEST_ENSURE(dest[i] == makeValue<T>(i + 1));
-            TEST_ENSURE(src[i] == makeValue<T>(i + 1));
-        }
+    T src[] = {
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+        makeValue<T>(3, &counter),
+        makeValue<T>(4, &counter),
+    };
+    T dest[] = {
+        makeValue<T>(0, &counter),
+        makeValue<T>(0, &counter),
+        makeValue<T>(0, &counter),
+        makeValue<T>(0, &counter),
+    };
 
-        mini::copyRange(Iter<T>(dest + 1), ConstIter<T>(src + 2), ConstIter<T>(src + 4));
-        TEST_ENSURE(dest[0] == makeValue<T>(1));
-        TEST_ENSURE(dest[1] == makeValue<T>(3));
-        TEST_ENSURE(dest[2] == makeValue<T>(4));
-        TEST_ENSURE(dest[3] == makeValue<T>(4));
-
-        mini::copyRange(Iter<T>(dest), ConstIter<T>(src), ConstIter<T>(src));
-        TEST_ENSURE(dest[0] == makeValue<T>(1));
-
-        mini::copyRange(Iter<T>(dest), ConstIter<T>(dest + 1), ConstIter<T>(dest + 4));
-        TEST_ENSURE(dest[0] == makeValue<T>(3));
-        TEST_ENSURE(dest[1] == makeValue<T>(4));
-        TEST_ENSURE(dest[2] == makeValue<T>(4));
+    mini::copyRange(Iter<T>(dest), ConstIter<T>(src), ConstIter<T>(src + 4));
+    for (mini::int32 i = 0; i < 4; ++i) {
+        TEST_ENSURE(dest[i] == makeValue<T>(i + 1, &counter));
+        TEST_ENSURE(src[i] == makeValue<T>(i + 1, &counter));
     }
 
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
-    }
+    mini::copyRange(Iter<T>(dest + 1), ConstIter<T>(src + 2), ConstIter<T>(src + 4));
+    TEST_ENSURE(dest[0] == makeValue<T>(1, &counter));
+    TEST_ENSURE(dest[1] == makeValue<T>(3, &counter));
+    TEST_ENSURE(dest[2] == makeValue<T>(4, &counter));
+    TEST_ENSURE(dest[3] == makeValue<T>(4, &counter));
+
+    mini::copyRange(Iter<T>(dest), ConstIter<T>(src), ConstIter<T>(src));
+    TEST_ENSURE(dest[0] == makeValue<T>(1, &counter));
+
+    mini::copyRange(Iter<T>(dest), ConstIter<T>(dest + 1), ConstIter<T>(dest + 4));
+    TEST_ENSURE(dest[0] == makeValue<T>(3, &counter));
+    TEST_ENSURE(dest[1] == makeValue<T>(4, &counter));
+    TEST_ENSURE(dest[2] == makeValue<T>(4, &counter));
 
     return 0;
 }
@@ -94,49 +101,45 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testCopyBackward()
 {
-    TEST_ENSURE((CopyRangeT<Iter<T>, ConstIter<T>>));
+    TestCounter counter;
 
-    if constexpr (CopyRangeT<Iter<T>, ConstIter<T>>) {
-        T src[] = {
-            makeValue<T>(1),
-            makeValue<T>(2),
-            makeValue<T>(3),
-        };
-        T dest[] = {
-            makeValue<T>(0),
-            makeValue<T>(0),
-            makeValue<T>(0),
-            makeValue<T>(0),
-        };
+    static_assert(CopyRangeT<Iter<T>, ConstIter<T>>);
 
-        mini::copyBackward(Iter<T>(dest + 4), ConstIter<T>(src), ConstIter<T>(src + 3));
-        TEST_ENSURE(dest[0] == makeValue<T>(0));
-        TEST_ENSURE(dest[1] == makeValue<T>(1));
-        TEST_ENSURE(dest[2] == makeValue<T>(2));
-        TEST_ENSURE(dest[3] == makeValue<T>(3));
-        TEST_ENSURE(src[0] == makeValue<T>(1));
+    T src[] = {
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+        makeValue<T>(3, &counter),
+    };
+    T dest[] = {
+        makeValue<T>(0, &counter),
+        makeValue<T>(0, &counter),
+        makeValue<T>(0, &counter),
+        makeValue<T>(0, &counter),
+    };
 
-        mini::copyBackward(Iter<T>(dest + 1), ConstIter<T>(src), ConstIter<T>(src));
-        TEST_ENSURE(dest[0] == makeValue<T>(0));
+    mini::copyBackward(Iter<T>(dest + 4), ConstIter<T>(src), ConstIter<T>(src + 3));
+    TEST_ENSURE(dest[0] == makeValue<T>(0, &counter));
+    TEST_ENSURE(dest[1] == makeValue<T>(1, &counter));
+    TEST_ENSURE(dest[2] == makeValue<T>(2, &counter));
+    TEST_ENSURE(dest[3] == makeValue<T>(3, &counter));
+    TEST_ENSURE(src[0] == makeValue<T>(1, &counter));
 
-        T data[] = {
-            makeValue<T>(1),
-            makeValue<T>(2),
-            makeValue<T>(3),
-            makeValue<T>(4),
-            makeValue<T>(5),
-        };
-        mini::copyBackward(Iter<T>(data + 5), ConstIter<T>(data), ConstIter<T>(data + 4));
-        TEST_ENSURE(data[0] == makeValue<T>(1));
-        TEST_ENSURE(data[1] == makeValue<T>(1));
-        TEST_ENSURE(data[2] == makeValue<T>(2));
-        TEST_ENSURE(data[3] == makeValue<T>(3));
-        TEST_ENSURE(data[4] == makeValue<T>(4));
-    }
+    mini::copyBackward(Iter<T>(dest + 1), ConstIter<T>(src), ConstIter<T>(src));
+    TEST_ENSURE(dest[0] == makeValue<T>(0, &counter));
 
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
-    }
+    T data[] = {
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+        makeValue<T>(3, &counter),
+        makeValue<T>(4, &counter),
+        makeValue<T>(5, &counter),
+    };
+    mini::copyBackward(Iter<T>(data + 5), ConstIter<T>(data), ConstIter<T>(data + 4));
+    TEST_ENSURE(data[0] == makeValue<T>(1, &counter));
+    TEST_ENSURE(data[1] == makeValue<T>(1, &counter));
+    TEST_ENSURE(data[2] == makeValue<T>(2, &counter));
+    TEST_ENSURE(data[3] == makeValue<T>(3, &counter));
+    TEST_ENSURE(data[4] == makeValue<T>(4, &counter));
 
     return 0;
 }
@@ -144,54 +147,50 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testMoveRange()
 {
-    TEST_ENSURE((MoveRangeT<Iter<T>, Iter<T>>));
+    TestCounter counter;
 
-    if constexpr (MoveRangeT<Iter<T>, Iter<T>>) {
-        T src[] = {
-            makeValue<T>(1),
-            makeValue<T>(2),
-            makeValue<T>(3),
-        };
-        T dest[] = {
-            makeValue<T>(0),
-            makeValue<T>(0),
-            makeValue<T>(0),
-        };
+    static_assert(MoveRangeT<Iter<T>, Iter<T>>);
 
-        mini::moveRange(Iter<T>(dest), Iter<T>(src), Iter<T>(src + 3));
-        for (mini::int32 i = 0; i < 3; ++i) {
-            TEST_ENSURE(dest[i] == makeValue<T>(i + 1));
-            if constexpr (TestObjectT<T>) {
-                TEST_ENSURE(src[i].resource() == nullptr);
-            }
-        }
+    T src[] = {
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+        makeValue<T>(3, &counter),
+    };
+    T dest[] = {
+        makeValue<T>(0, &counter),
+        makeValue<T>(0, &counter),
+        makeValue<T>(0, &counter),
+    };
 
-        T data[] = {
-            makeValue<T>(1),
-            makeValue<T>(2),
-            makeValue<T>(3),
-            makeValue<T>(4),
-        };
-        mini::moveRange(Iter<T>(data), Iter<T>(data + 1), Iter<T>(data + 4));
-        TEST_ENSURE(data[0] == makeValue<T>(2));
-        TEST_ENSURE(data[1] == makeValue<T>(3));
-        TEST_ENSURE(data[2] == makeValue<T>(4));
+    mini::moveRange(Iter<T>(dest), Iter<T>(src), Iter<T>(src + 3));
+    for (mini::int32 i = 0; i < 3; ++i) {
+        TEST_ENSURE(dest[i] == makeValue<T>(i + 1, &counter));
         if constexpr (TestObjectT<T>) {
-            TEST_ENSURE(data[3].resource() == nullptr);
+            TEST_ENSURE(src[i].resource() == nullptr);
         }
-
-        mini::moveRange(Iter<T>(dest), Iter<T>(data), Iter<T>(data));
-        TEST_ENSURE(dest[0] == makeValue<T>(1));
-
-        mini::moveRange(Iter<T>(dest), Iter<T>(dest), Iter<T>(dest + 3));
-        TEST_ENSURE(dest[0] == makeValue<T>(1));
-        TEST_ENSURE(dest[1] == makeValue<T>(2));
-        TEST_ENSURE(dest[2] == makeValue<T>(3));
     }
 
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
+    T data[] = {
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+        makeValue<T>(3, &counter),
+        makeValue<T>(4, &counter),
+    };
+    mini::moveRange(Iter<T>(data), Iter<T>(data + 1), Iter<T>(data + 4));
+    TEST_ENSURE(data[0] == makeValue<T>(2, &counter));
+    TEST_ENSURE(data[1] == makeValue<T>(3, &counter));
+    TEST_ENSURE(data[2] == makeValue<T>(4, &counter));
+    if constexpr (TestObjectT<T>) {
+        TEST_ENSURE(data[3].resource() == nullptr);
     }
+
+    mini::moveRange(Iter<T>(dest), Iter<T>(data), Iter<T>(data));
+    TEST_ENSURE(dest[0] == makeValue<T>(1, &counter));
+
+    mini::moveRange(Iter<T>(dest), Iter<T>(dest), Iter<T>(dest + 3));
+    TEST_ENSURE(dest[0] == makeValue<T>(1, &counter));
+    TEST_ENSURE(dest[1] == makeValue<T>(2, &counter));
+    TEST_ENSURE(dest[2] == makeValue<T>(3, &counter));
 
     return 0;
 }
@@ -199,54 +198,87 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testMoveBackward()
 {
-    TEST_ENSURE((MoveRangeT<Iter<T>, Iter<T>>));
+    TestCounter counter;
 
-    if constexpr (MoveRangeT<Iter<T>, Iter<T>>) {
-        T src[] = {
-            makeValue<T>(1),
-            makeValue<T>(2),
-        };
-        T dest[] = {
-            makeValue<T>(0),
-            makeValue<T>(0),
-            makeValue<T>(0),
-        };
+    static_assert(MoveRangeT<Iter<T>, Iter<T>>);
 
-        mini::moveBackward(Iter<T>(dest + 3), Iter<T>(src), Iter<T>(src + 2));
-        TEST_ENSURE(dest[0] == makeValue<T>(0));
-        TEST_ENSURE(dest[1] == makeValue<T>(1));
-        TEST_ENSURE(dest[2] == makeValue<T>(2));
-        if constexpr (TestObjectT<T>) {
-            TEST_ENSURE(src[0].resource() == nullptr);
-            TEST_ENSURE(src[1].resource() == nullptr);
-        }
+    T src[] = {
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+    };
+    T dest[] = {
+        makeValue<T>(0, &counter),
+        makeValue<T>(0, &counter),
+        makeValue<T>(0, &counter),
+    };
 
-        T data[] = {
-            makeValue<T>(1),
-            makeValue<T>(2),
-            makeValue<T>(3),
-            makeValue<T>(4),
-        };
-        mini::moveBackward(Iter<T>(data + 4), Iter<T>(data), Iter<T>(data + 3));
-        TEST_ENSURE(data[1] == makeValue<T>(1));
-        TEST_ENSURE(data[2] == makeValue<T>(2));
-        TEST_ENSURE(data[3] == makeValue<T>(3));
-        if constexpr (TestObjectT<T>) {
-            TEST_ENSURE(data[0].resource() == nullptr);
-        }
-
-        mini::moveBackward(Iter<T>(dest + 3), Iter<T>(data), Iter<T>(data));
-        TEST_ENSURE(dest[2] == makeValue<T>(2));
-
-        mini::moveBackward(Iter<T>(dest + 3), Iter<T>(dest), Iter<T>(dest + 3));
-        TEST_ENSURE(dest[0] == makeValue<T>(0));
-        TEST_ENSURE(dest[1] == makeValue<T>(1));
-        TEST_ENSURE(dest[2] == makeValue<T>(2));
+    mini::moveBackward(Iter<T>(dest + 3), Iter<T>(src), Iter<T>(src + 2));
+    TEST_ENSURE(dest[0] == makeValue<T>(0, &counter));
+    TEST_ENSURE(dest[1] == makeValue<T>(1, &counter));
+    TEST_ENSURE(dest[2] == makeValue<T>(2, &counter));
+    if constexpr (TestObjectT<T>) {
+        TEST_ENSURE(src[0].resource() == nullptr);
+        TEST_ENSURE(src[1].resource() == nullptr);
     }
 
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
+    T data[] = {
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+        makeValue<T>(3, &counter),
+        makeValue<T>(4, &counter),
+    };
+    mini::moveBackward(Iter<T>(data + 4), Iter<T>(data), Iter<T>(data + 3));
+    TEST_ENSURE(data[1] == makeValue<T>(1, &counter));
+    TEST_ENSURE(data[2] == makeValue<T>(2, &counter));
+    TEST_ENSURE(data[3] == makeValue<T>(3, &counter));
+    if constexpr (TestObjectT<T>) {
+        TEST_ENSURE(data[0].resource() == nullptr);
     }
+
+    mini::moveBackward(Iter<T>(dest + 3), Iter<T>(data), Iter<T>(data));
+    TEST_ENSURE(dest[2] == makeValue<T>(2, &counter));
+
+    mini::moveBackward(Iter<T>(dest + 3), Iter<T>(dest), Iter<T>(dest + 3));
+    TEST_ENSURE(dest[0] == makeValue<T>(0, &counter));
+    TEST_ENSURE(dest[1] == makeValue<T>(1, &counter));
+    TEST_ENSURE(dest[2] == makeValue<T>(2, &counter));
+
+    return 0;
+}
+
+template <typename T>
+[[no_inline]] constexpr mini::int32 testCopyMoveIterator()
+{
+    TestCounter counter;
+
+    T src[] = {
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+    };
+    T other[] = {
+        makeValue<T>(3, &counter),
+        makeValue<T>(4, &counter),
+    };
+    T dest[] = {
+        makeValue<T>(0, &counter),
+        makeValue<T>(0, &counter),
+        makeValue<T>(0, &counter),
+        makeValue<T>(0, &counter),
+    };
+
+    mini::copyRange(Iter<T>(dest), MoveIter<T>(Iter<T>(src)), MoveIter<T>(Iter<T>(src + 2)));
+    TEST_ENSURE(dest[0] == makeValue<T>(1, &counter));
+    TEST_ENSURE(dest[1] == makeValue<T>(2, &counter));
+    TEST_ENSURE(src[0].resource() == nullptr);
+    TEST_ENSURE(src[1].resource() == nullptr);
+
+    mini::copyBackward(Iter<T>(dest + 4), MoveIter<T>(Iter<T>(other)), MoveIter<T>(Iter<T>(other + 2)));
+    TEST_ENSURE(dest[0] == makeValue<T>(1, &counter));
+    TEST_ENSURE(dest[1] == makeValue<T>(2, &counter));
+    TEST_ENSURE(dest[2] == makeValue<T>(3, &counter));
+    TEST_ENSURE(dest[3] == makeValue<T>(4, &counter));
+    TEST_ENSURE(other[0].resource() == nullptr);
+    TEST_ENSURE(other[1].resource() == nullptr);
 
     return 0;
 }
@@ -254,44 +286,37 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testEqualRange()
 {
-    TEST_ENSURE((EqualRangeT<ConstIter<T>, ConstIter<T>>));
-    TEST_ENSURE((EqualRangeT<Iter<T>, ConstIter<T>>));
+    TestCounter counter;
 
-    if constexpr (EqualRangeT<ConstIter<T>, ConstIter<T>> && EqualRangeT<Iter<T>, ConstIter<T>>) {
-        T lhs[] = {
-            makeValue<T>(1),
-            makeValue<T>(2),
-            makeValue<T>(3),
-        };
-        T rhs[] = {
-            makeValue<T>(1),
-            makeValue<T>(2),
-            makeValue<T>(3),
-        };
-        T other[] = {
-            makeValue<T>(1),
-            makeValue<T>(2),
-            makeValue<T>(4),
-        };
+    static_assert(EqualRangeT<ConstIter<T>, ConstIter<T>>);
+    static_assert(EqualRangeT<Iter<T>, ConstIter<T>>);
 
-        TEST_ENSURE(
-            mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs + 3), ConstIter<T>(rhs), ConstIter<T>(rhs + 3)));
-        TEST_ENSURE(mini::equalRange(Iter<T>(lhs), Iter<T>(lhs + 3), ConstIter<T>(rhs), ConstIter<T>(rhs + 3)));
-        TEST_ENSURE(
-            !mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs + 3), ConstIter<T>(other), ConstIter<T>(other + 3)));
-        TEST_ENSURE(
-            mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs + 2), ConstIter<T>(other), ConstIter<T>(other + 2)));
-        TEST_ENSURE(
-            !mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs + 3), ConstIter<T>(rhs), ConstIter<T>(rhs + 2)));
-        TEST_ENSURE(
-            !mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs + 2), ConstIter<T>(rhs), ConstIter<T>(rhs + 3)));
-        TEST_ENSURE(mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs), ConstIter<T>(rhs), ConstIter<T>(rhs)));
-        TEST_ENSURE(!mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs), ConstIter<T>(rhs), ConstIter<T>(rhs + 1)));
-    }
+    T lhs[] = {
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+        makeValue<T>(3, &counter),
+    };
+    T rhs[] = {
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+        makeValue<T>(3, &counter),
+    };
+    T other[] = {
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+        makeValue<T>(4, &counter),
+    };
 
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
-    }
+    TEST_ENSURE(mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs + 3), ConstIter<T>(rhs), ConstIter<T>(rhs + 3)));
+    TEST_ENSURE(mini::equalRange(Iter<T>(lhs), Iter<T>(lhs + 3), ConstIter<T>(rhs), ConstIter<T>(rhs + 3)));
+    TEST_ENSURE(
+        !mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs + 3), ConstIter<T>(other), ConstIter<T>(other + 3)));
+    TEST_ENSURE(
+        mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs + 2), ConstIter<T>(other), ConstIter<T>(other + 2)));
+    TEST_ENSURE(!mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs + 3), ConstIter<T>(rhs), ConstIter<T>(rhs + 2)));
+    TEST_ENSURE(!mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs + 2), ConstIter<T>(rhs), ConstIter<T>(rhs + 3)));
+    TEST_ENSURE(mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs), ConstIter<T>(rhs), ConstIter<T>(rhs)));
+    TEST_ENSURE(!mini::equalRange(ConstIter<T>(lhs), ConstIter<T>(lhs), ConstIter<T>(rhs), ConstIter<T>(rhs + 1)));
 
     return 0;
 }
@@ -299,31 +324,41 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testFillRange()
 {
+    TestCounter counter;
+
     T data[] = {
-        makeValue<T>(1),
-        makeValue<T>(2),
-        makeValue<T>(3),
-        makeValue<T>(4),
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+        makeValue<T>(3, &counter),
+        makeValue<T>(4, &counter),
     };
 
-    T const value = makeValue<T>(7);
+    T const value = makeValue<T>(7, &counter);
     mini::fillRange(Iter<T>(data), Iter<T>(data + 4), value);
     for (T const& element : data) {
         TEST_ENSURE(element == value);
     }
 
-    mini::fillRange(Iter<T>(data + 1), Iter<T>(data + 3), makeValue<T>(5));
-    TEST_ENSURE(data[0] == makeValue<T>(7));
-    TEST_ENSURE(data[1] == makeValue<T>(5));
-    TEST_ENSURE(data[2] == makeValue<T>(5));
-    TEST_ENSURE(data[3] == makeValue<T>(7));
+    mini::fillRange(Iter<T>(data + 1), Iter<T>(data + 3), makeValue<T>(5, &counter));
+    TEST_ENSURE(data[0] == makeValue<T>(7, &counter));
+    TEST_ENSURE(data[1] == makeValue<T>(5, &counter));
+    TEST_ENSURE(data[2] == makeValue<T>(5, &counter));
+    TEST_ENSURE(data[3] == makeValue<T>(7, &counter));
 
-    mini::fillRange(Iter<T>(data), Iter<T>(data), makeValue<T>(1));
-    TEST_ENSURE(data[0] == makeValue<T>(7));
+    mini::fillRange(Iter<T>(data), Iter<T>(data), makeValue<T>(1, &counter));
+    TEST_ENSURE(data[0] == makeValue<T>(7, &counter));
 
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
-    }
+    T alias[] = {
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+        makeValue<T>(3, &counter),
+        makeValue<T>(4, &counter),
+    };
+    mini::fillRange(Iter<T>(alias), Iter<T>(alias + 4), alias[2]);
+    TEST_ENSURE(alias[0] == makeValue<T>(3, &counter));
+    TEST_ENSURE(alias[1] == makeValue<T>(3, &counter));
+    TEST_ENSURE(alias[2] == makeValue<T>(3, &counter));
+    TEST_ENSURE(alias[3] == makeValue<T>(3, &counter));
 
     return 0;
 }
@@ -331,25 +366,23 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testFind()
 {
+    TestCounter counter;
+
     T data[] = {
-        makeValue<T>(1),
-        makeValue<T>(2),
-        makeValue<T>(3),
-        makeValue<T>(2),
+        makeValue<T>(1, &counter),
+        makeValue<T>(2, &counter),
+        makeValue<T>(3, &counter),
+        makeValue<T>(2, &counter),
     };
     Iter<T> begin(data);
     Iter<T> end(data + 4);
 
-    TEST_ENSURE(mini::find(begin, end, makeValue<T>(1)) == begin);
-    TEST_ENSURE(mini::find(begin, end, makeValue<T>(2)) == begin + 1);
-    TEST_ENSURE(mini::find(begin, end, makeValue<T>(5)) == end);
-    TEST_ENSURE(mini::find(begin + 2, end, makeValue<T>(2)) == begin + 3);
-    TEST_ENSURE(mini::find(begin, begin + 1, makeValue<T>(2)) == begin + 1);
-    TEST_ENSURE(mini::find(begin, begin, makeValue<T>(1)) == begin);
-
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
-    }
+    TEST_ENSURE(mini::find(begin, end, makeValue<T>(1, &counter)) == begin);
+    TEST_ENSURE(mini::find(begin, end, makeValue<T>(2, &counter)) == begin + 1);
+    TEST_ENSURE(mini::find(begin, end, makeValue<T>(5, &counter)) == end);
+    TEST_ENSURE(mini::find(begin + 2, end, makeValue<T>(2, &counter)) == begin + 3);
+    TEST_ENSURE(mini::find(begin, begin + 1, makeValue<T>(2, &counter)) == begin + 1);
+    TEST_ENSURE(mini::find(begin, begin, makeValue<T>(1, &counter)) == begin);
 
     return 0;
 }
@@ -358,17 +391,15 @@ template <typename ViewT>
 [[no_inline]] constexpr mini::int32 testCheckedEqualRange()
 {
     typedef typename ViewT::ConstIterator ViewIter;
-    TEST_ENSURE((EqualRangeT<ViewIter, ViewIter>));
+    static_assert(EqualRangeT<ViewIter, ViewIter>);
 
-    if constexpr (EqualRangeT<ViewIter, ViewIter>) {
-        mini::int32 lhs[] = {3, 1, 4};
-        mini::int32 rhs[] = {3, 1, 4};
-        ViewT lview(lhs);
-        ViewT rview(rhs);
+    mini::int32 lhs[] = {3, 1, 4};
+    mini::int32 rhs[] = {3, 1, 4};
+    ViewT lview(lhs);
+    ViewT rview(rhs);
 
-        TEST_ENSURE(mini::equalRange(lview.begin(), lview.end(), rview.begin(), rview.end()));
-        TEST_ENSURE(!mini::equalRange(lview.begin(), lview.end(), rview.begin(), rview.end() - 1));
-    }
+    TEST_ENSURE(mini::equalRange(lview.begin(), lview.end(), rview.begin(), rview.end()));
+    TEST_ENSURE(!mini::equalRange(lview.begin(), lview.end(), rview.begin(), rview.end() - 1));
 
     return 0;
 }
@@ -449,6 +480,23 @@ template <typename ViewT>
     return 0;
 }
 
+[[no_inline]] constexpr mini::int32 testFindBracedValue()
+{
+    TrivialObject data[] = {
+        {.x = 1, .y = 1},
+        {.x = 2, .y = 2},
+        {.x = 3, .y = 3},
+    };
+    Iter<TrivialObject> begin(data);
+    Iter<TrivialObject> end(data + 3);
+
+    TEST_ENSURE(mini::find(begin, end, {.x = 2, .y = 2}) == begin + 1);
+    TEST_ENSURE(mini::find(begin, begin + 1, {.x = 2, .y = 2}) == begin + 1);
+    TEST_ENSURE(mini::find(begin, end, {.x = 2, .y = 3}) == end);
+
+    return 0;
+}
+
 [[no_inline]] constexpr mini::int32 testCheckedIterator()
 {
     mini::int32 data[] = {3, 1, 4, 1, 5};
@@ -505,12 +553,14 @@ template <typename ViewT>
     View src[] = {
         makeValue<View>(1),
         makeValue<View>(2),
+        makeValue<View>(3),
+        makeValue<View>(4),
     };
-    mini::Array<View> dest = ArrayView<View>(src);
+    mini::Array<View> dest = ArrayView<View>(src, 2);
 
-    mini::copyBackward(dest.end(), Iter<View>(src), Iter<View>(src + 2));
-    TEST_ENSURE(dest[0] == makeValue<View>(1));
-    TEST_ENSURE(dest[1] == makeValue<View>(2));
+    mini::copyBackward(dest.end(), Iter<View>(src + 2), Iter<View>(src + 4));
+    TEST_ENSURE(dest[0] == makeValue<View>(3));
+    TEST_ENSURE(dest[1] == makeValue<View>(4));
 
     mini::moveBackward(dest.end(), Iter<View>(src), Iter<View>(src + 2));
     TEST_ENSURE(dest[0] == makeValue<View>(1));
@@ -537,6 +587,35 @@ template <typename ViewT>
     return 0;
 }
 
+[[no_inline]] constexpr mini::int32 testCheckedEndRange()
+{
+    View src[] = {
+        makeValue<View>(1),
+        makeValue<View>(2),
+    };
+    ArrayView<View> srcView(src);
+    mini::Array<View> dest = srcView;
+
+    TEST_ENSURE(mini::distance(dest.end(), dest.end()) == 0);
+    TEST_ENSURE(mini::distance(srcView.end(), srcView.end()) == 0);
+    TEST_ENSURE(mini::find(dest.end(), dest.end(), makeValue<View>(1)) == dest.end());
+    TEST_ENSURE(mini::find(srcView.end(), srcView.end(), makeValue<View>(1)) == srcView.end());
+    TEST_ENSURE(mini::findIf(dest.end(), dest.end(), [](View const&) { return true; }) == dest.end());
+    TEST_ENSURE(mini::findIfNot(dest.end(), dest.end(), [](View const&) { return false; }) == dest.end());
+    TEST_ENSURE(mini::equalRange(dest.end(), dest.end(), srcView.end(), srcView.end()));
+
+    mini::fillRange(dest.end(), dest.end(), makeValue<View>(0));
+    TEST_ENSURE(dest[0] == makeValue<View>(1));
+    TEST_ENSURE(dest[1] == makeValue<View>(2));
+
+    mini::copyRange(dest.end(), srcView.end(), srcView.end());
+    mini::moveRange(dest.end(), dest.end(), dest.end());
+    TEST_ENSURE(dest[0] == makeValue<View>(1));
+    TEST_ENSURE(dest[1] == makeValue<View>(2));
+
+    return 0;
+}
+
 int main()
 {
     TEST_FUNCTION_TEMPLATE(testCopyRange, mini::int32);
@@ -556,6 +635,9 @@ int main()
     TEST_FUNCTION_TEMPLATE(testMoveBackward, CopyableObject);
     TEST_FUNCTION_TEMPLATE(testMoveBackward, MoveOnlyObject);
     TEST_CONSTEXPR_TEMPLATE(testMoveBackward, View);
+
+    TEST_CONSTEXPR_TEMPLATE(testCopyMoveIterator, CopyableObject);
+    TEST_CONSTEXPR_TEMPLATE(testCopyMoveIterator, MoveOnlyObject);
 
     TEST_FUNCTION_TEMPLATE(testEqualRange, mini::int32);
     TEST_FUNCTION_TEMPLATE(testEqualRange, CopyableObject);
@@ -578,14 +660,13 @@ int main()
 
     TEST_CONSTEXPR(testFillRangeConvert);
     TEST_CONSTEXPR(testFindConvert);
+    TEST_CONSTEXPR(testFindBracedValue);
 
     TEST_CONSTEXPR(testCheckedIterator);
     TEST_FUNCTION(testCheckedRange);
     TEST_FUNCTION(testCheckedBackward);
     TEST_FUNCTION(testCheckedEmptyRangeAtEnd);
-
-    TEST_ENSURE(aliveCount == 0);
-    TEST_ENSURE(violationCount == 0);
+    TEST_CONSTEXPR(testCheckedEndRange);
 
     return 0;
 }

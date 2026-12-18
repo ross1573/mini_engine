@@ -1,5 +1,3 @@
-#include "test_macro.h"
-
 import mini.test;
 
 using mini::AllocationResult;
@@ -54,9 +52,7 @@ constexpr mini::int32 testAllocate()
 
 constexpr mini::int32 testAllocateObject()
 {
-    if !consteval {
-        initializeCounter();
-    }
+    TestCounter counter;
 
     Allocator<CopyableObject> alloc;
     AllocationResult<CopyableObject> result = alloc.allocate(4);
@@ -65,31 +61,27 @@ constexpr mini::int32 testAllocateObject()
     TEST_ENSURE(result.capacity == 4);
     if !consteval {
         TEST_ENSURE(reinterpret_cast<mini::size_t>(result.pointer) % alignof(CopyableObject) == 0);
-        TEST_ENSURE(ctor == 0);
     }
+    TEST_ENSURE(counter.ctor == 0);
 
     for (mini::size_t i = 0; i < result.capacity; ++i) {
-        mini::memory::constructAt(result.pointer + i, static_cast<mini::int32>(i));
+        mini::memory::constructAt(result.pointer + i, static_cast<mini::int32>(i), &counter);
     }
-    if !consteval {
-        TEST_ENSURE(ctor == 4);
-    }
+    TEST_ENSURE(counter.ctor == 4);
     TEST_ENSURE(result.pointer[0].value() == 0);
     TEST_ENSURE(result.pointer[3].value() == 3);
 
     for (mini::size_t i = 0; i < result.capacity; ++i) {
         mini::memory::destructAt(result.pointer + i);
     }
-    if !consteval {
-        TEST_ENSURE(dtor == 4);
-    }
+    TEST_ENSURE(counter.dtor == 4);
 
     alloc.deallocate(result.pointer, result.capacity);
 
     return 0;
 }
 
-mini::int32 testAllocateOveraligned()
+constexpr mini::int32 testAllocateOveraligned()
 {
     Allocator<OveralignedObject> alloc;
     AllocationResult<OveralignedObject> results[4] = {
@@ -101,7 +93,9 @@ mini::int32 testAllocateOveraligned()
 
     for (AllocationResult<OveralignedObject> const& result : results) {
         TEST_ENSURE(result.pointer != nullptr);
-        TEST_ENSURE(reinterpret_cast<mini::size_t>(result.pointer) % alignof(OveralignedObject) == 0);
+        if !consteval {
+            TEST_ENSURE(reinterpret_cast<mini::size_t>(result.pointer) % alignof(OveralignedObject) == 0);
+        }
     }
 
     for (AllocationResult<OveralignedObject> const& result : results) {
@@ -111,8 +105,54 @@ mini::int32 testAllocateOveraligned()
     return 0;
 }
 
+constexpr mini::int32 testAllocateOveralignedObject()
+{
+    TestCounter counter;
+
+    Allocator<OveralignedObject> const alloc;
+    AllocationResult<OveralignedObject> result = alloc.allocate(3);
+    TEST_ENSURE(result.pointer != nullptr);
+    TEST_ENSURE(result.capacity == 3);
+    if !consteval {
+        TEST_ENSURE(reinterpret_cast<mini::size_t>(result.pointer) % alignof(OveralignedObject) == 0);
+    }
+
+    for (mini::size_t i = 0; i < result.capacity; ++i) {
+        mini::memory::constructAt(result.pointer + i, static_cast<mini::int32>(i + 5), &counter);
+    }
+    TEST_ENSURE(counter.ctor == 3);
+    TEST_ENSURE(result.pointer[0].value() == 5);
+    TEST_ENSURE(result.pointer[2].value() == 7);
+
+    for (mini::size_t i = 0; i < result.capacity; ++i) {
+        mini::memory::destructAt(result.pointer + i);
+    }
+    TEST_ENSURE(counter.dtor == 3);
+
+    alloc.deallocate(result.pointer, result.capacity);
+
+    return 0;
+}
+
+constexpr mini::int32 testAllocateZero()
+{
+    Allocator<mini::int32> const alloc;
+    AllocationResult<mini::int32> result = alloc.allocate(0);
+    TEST_ENSURE(result.capacity == 0);
+    alloc.deallocate(result.pointer, result.capacity);
+
+    Allocator<OveralignedObject> const overaligned;
+    AllocationResult<OveralignedObject> aligned = overaligned.allocate(0);
+    TEST_ENSURE(aligned.capacity == 0);
+    overaligned.deallocate(aligned.pointer, aligned.capacity);
+
+    return 0;
+}
+
 constexpr mini::int32 testRebindAllocator()
 {
+    TestCounter counter;
+
     Allocator<CopyableObject> rebounds[] = {
         rebind<CopyableObject>(Allocator<mini::int32>{}),
         rebind<CopyableObject>(UnboundAllocator{}),
@@ -122,8 +162,8 @@ constexpr mini::int32 testRebindAllocator()
     for (Allocator<CopyableObject> const& rebound : rebounds) {
         AllocationResult<CopyableObject> result = rebound.allocate(1);
 
-        mini::memory::constructAt(result.pointer, 4);
-        TEST_ENSURE(*result.pointer == CopyableObject(4));
+        mini::memory::constructAt(result.pointer, 4, &counter);
+        TEST_ENSURE(*result.pointer == CopyableObject(4, &counter));
 
         mini::memory::destructAt(result.pointer);
         rebound.deallocate(result.pointer, result.capacity);
@@ -173,6 +213,8 @@ constexpr mini::int32 testDeallocateNull()
     Allocator<mini::int32> const alloc;
     alloc.deallocate(nullptr, 0);
 
+    Allocator<OveralignedObject>{}.deallocate(nullptr, 0);
+
     return 0;
 }
 
@@ -180,7 +222,9 @@ int main()
 {
     TEST_CONSTEXPR(testAllocate);
     TEST_CONSTEXPR(testAllocateObject);
-    TEST_FUNCTION(testAllocateOveraligned);
+    TEST_CONSTEXPR(testAllocateOveraligned);
+    TEST_CONSTEXPR(testAllocateOveralignedObject);
+    TEST_CONSTEXPR(testAllocateZero);
 
     TEST_CONSTEXPR(testRebindAllocator);
     TEST_CONSTEXPR(testRebindOverride);
@@ -189,9 +233,6 @@ int main()
     TEST_CONSTEXPR(testInterchangeable);
 
     TEST_CONSTEXPR(testDeallocateNull);
-
-    TEST_ENSURE(aliveCount == 0);
-    TEST_ENSURE(violationCount == 0);
 
     return 0;
 }

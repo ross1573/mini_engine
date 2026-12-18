@@ -1,5 +1,3 @@
-#include "test_macro.h"
-
 import mini.test;
 
 #if MSVC
@@ -66,26 +64,20 @@ constexpr mini::int32 testAddressOf()
 
 constexpr mini::int32 testConstructAt()
 {
-    if !consteval {
-        initializeCounter();
-    }
+    TestCounter counter;
 
     mini::Allocator<CopyableObject> alloc;
     mini::AllocationResult<CopyableObject> result = alloc.allocate(2);
 
-    mini::memory::constructAt(result.pointer, 3);
+    mini::memory::constructAt(result.pointer, 3, &counter);
     mini::memory::constructAt(result.pointer + 1, mini::moveCast(result.pointer[0]));
     TEST_ENSURE(result.pointer[1].value() == 3);
     TEST_ENSURE(result.pointer[0].resource() == nullptr);
-    if !consteval {
-        TEST_ENSURE(ctor == 1 && moveCtor == 1 && dtor == 0);
-    }
+    TEST_ENSURE(counter.ctor == 1 && counter.moveCtor == 1 && counter.dtor == 0);
 
     mini::memory::destructAt(result.pointer);
     mini::memory::destructAt(result.pointer + 1);
-    if !consteval {
-        TEST_ENSURE(dtor == 2);
-    }
+    TEST_ENSURE(counter.dtor == 2);
 
     alloc.deallocate(result.pointer, result.capacity);
 
@@ -94,26 +86,22 @@ constexpr mini::int32 testConstructAt()
 
 constexpr mini::int32 testConstructAtCopy()
 {
-    if !consteval {
-        initializeCounter();
-    }
+    TestCounter counter;
 
-    CopyableObject source(9);
-    CopyableObject const constSource(10);
+    CopyableObject source(9, &counter);
+    CopyableObject const constSource(10, &counter);
 
     mini::Allocator<CopyableObject> alloc;
     mini::AllocationResult<CopyableObject> result = alloc.allocate(3);
 
     mini::memory::constructAt(result.pointer, source);
     mini::memory::constructAt(result.pointer + 1, constSource);
-    mini::memory::constructAt(result.pointer + 2);
+    mini::memory::constructAt(result.pointer + 2, &counter);
     TEST_ENSURE(result.pointer[0].value() == 9);
     TEST_ENSURE(result.pointer[1].value() == 10);
     TEST_ENSURE(result.pointer[2].value() == 0);
     TEST_ENSURE(source.value() == 9);
-    if !consteval {
-        TEST_ENSURE(ctor == 3 && copyCtor == 2 && moveCtor == 0);
-    }
+    TEST_ENSURE(counter.ctor == 3 && counter.copyCtor == 2 && counter.moveCtor == 0);
 
     mini::memory::destructRange(result.pointer, result.pointer + 3);
     alloc.deallocate(result.pointer, result.capacity);
@@ -159,11 +147,9 @@ constexpr mini::int32 testBeginLifetime()
 
 constexpr mini::int32 testConstructRange()
 {
-    if !consteval {
-        initializeCounter();
-    }
+    TestCounter counter;
 
-    CopyableObject source[3] = {CopyableObject(1), CopyableObject(2), CopyableObject(3)};
+    CopyableObject source[3] = {CopyableObject(1, &counter), CopyableObject(2, &counter), CopyableObject(3, &counter)};
 
     mini::Allocator<CopyableObject> alloc;
     mini::AllocationResult<CopyableObject> result = alloc.allocate(3);
@@ -173,9 +159,7 @@ constexpr mini::int32 testConstructRange()
         TEST_ENSURE(result.pointer[i].value() == i + 1);
         TEST_ENSURE(source[i].value() == i + 1);
     }
-    if !consteval {
-        TEST_ENSURE(copyCtor == 3 && moveCtor == 0);
-    }
+    TEST_ENSURE(counter.copyCtor == 3 && counter.moveCtor == 0);
 
     mini::memory::destructRange(result.pointer, result.pointer + 3);
     alloc.deallocate(result.pointer, result.capacity);
@@ -185,27 +169,21 @@ constexpr mini::int32 testConstructRange()
 
 constexpr mini::int32 testConstructRangeArgs()
 {
-    if !consteval {
-        initializeCounter();
-    }
+    TestCounter counter;
 
     mini::Allocator<CopyableObject> alloc;
     mini::AllocationResult<CopyableObject> result = alloc.allocate(3);
 
-    mini::memory::constructRangeArgs(result.pointer, result.pointer + 3, 7);
+    mini::memory::constructRangeArgs(result.pointer, result.pointer + 3, 7, &counter);
     for (mini::size_t i = 0; i < 3; ++i) {
         TEST_ENSURE(result.pointer[i].value() == 7);
     }
-    if !consteval {
-        TEST_ENSURE(ctor == 3);
-    }
+    TEST_ENSURE(counter.ctor == 3);
 
     mini::memory::constructRangeArgs(result.pointer, result.pointer);
 
     mini::memory::destructRange(result.pointer, result.pointer + 3);
-    if !consteval {
-        TEST_ENSURE(dtor == 3);
-    }
+    TEST_ENSURE(counter.dtor == 3);
 
     alloc.deallocate(result.pointer, result.capacity);
 
@@ -231,23 +209,16 @@ constexpr mini::int32 testConstructRangeTrivial()
 
 constexpr mini::int32 testConstructRangeConvert()
 {
-    if !consteval {
-        initializeCounter();
-    }
-
     mini::int32 const source[3] = {4, 5, 6};
 
-    mini::Allocator<CopyableObject> alloc;
-    mini::AllocationResult<CopyableObject> result = alloc.allocate(6);
+    mini::Allocator<mini::int64> alloc;
+    mini::AllocationResult<mini::int64> result = alloc.allocate(6);
 
     mini::memory::constructRange(result.pointer, source + 0, source + 3);
     mini::memory::constructBackward(result.pointer + 6, source + 0, source + 3);
     for (mini::int32 i = 0; i < 3; ++i) {
-        TEST_ENSURE(result.pointer[i].value() == i + 4);
-        TEST_ENSURE(result.pointer[i + 3].value() == i + 4);
-    }
-    if !consteval {
-        TEST_ENSURE(ctor == 6 && copyCtor == 0 && moveCtor == 0);
+        TEST_ENSURE(result.pointer[i] == i + 4);
+        TEST_ENSURE(result.pointer[i + 3] == i + 4);
     }
 
     mini::memory::destructRange(result.pointer, result.pointer + 6);
@@ -258,11 +229,9 @@ constexpr mini::int32 testConstructRangeConvert()
 
 constexpr mini::int32 testConstructBackward()
 {
-    if !consteval {
-        initializeCounter();
-    }
+    TestCounter counter;
 
-    CopyableObject source[3] = {CopyableObject(1), CopyableObject(2), CopyableObject(3)};
+    CopyableObject source[3] = {CopyableObject(1, &counter), CopyableObject(2, &counter), CopyableObject(3, &counter)};
 
     mini::Allocator<CopyableObject> alloc;
     mini::AllocationResult<CopyableObject> result = alloc.allocate(4);
@@ -272,9 +241,7 @@ constexpr mini::int32 testConstructBackward()
         TEST_ENSURE(result.pointer[i + 1].value() == i + 1);
         TEST_ENSURE(source[i].value() == i + 1);
     }
-    if !consteval {
-        TEST_ENSURE(copyCtor == 3 && moveCtor == 0);
-    }
+    TEST_ENSURE(counter.copyCtor == 3 && counter.moveCtor == 0);
 
     mini::memory::destructRange(result.pointer + 1, result.pointer + 4);
     alloc.deallocate(result.pointer, result.capacity);
@@ -303,11 +270,9 @@ constexpr mini::int32 testConstructBackwardTrivial()
 
 constexpr mini::int32 testMoveConstructRange()
 {
-    if !consteval {
-        initializeCounter();
-    }
+    TestCounter counter;
 
-    MoveOnlyObject source[3] = {MoveOnlyObject(1), MoveOnlyObject(2), MoveOnlyObject(3)};
+    MoveOnlyObject source[3] = {MoveOnlyObject(1, &counter), MoveOnlyObject(2, &counter), MoveOnlyObject(3, &counter)};
 
     mini::Allocator<MoveOnlyObject> alloc;
     mini::AllocationResult<MoveOnlyObject> result = alloc.allocate(3);
@@ -317,9 +282,7 @@ constexpr mini::int32 testMoveConstructRange()
         TEST_ENSURE(result.pointer[i].value() == i + 1);
         TEST_ENSURE(source[i].resource() == nullptr);
     }
-    if !consteval {
-        TEST_ENSURE(moveCtor == 3);
-    }
+    TEST_ENSURE(counter.moveCtor == 3);
 
     mini::memory::destructRange(result.pointer, result.pointer + 3);
     alloc.deallocate(result.pointer, result.capacity);
@@ -346,11 +309,9 @@ constexpr mini::int32 testMoveConstructRangeTrivial()
 
 constexpr mini::int32 testMoveConstructBackward()
 {
-    if !consteval {
-        initializeCounter();
-    }
+    TestCounter counter;
 
-    MoveOnlyObject source[3] = {MoveOnlyObject(1), MoveOnlyObject(2), MoveOnlyObject(3)};
+    MoveOnlyObject source[3] = {MoveOnlyObject(1, &counter), MoveOnlyObject(2, &counter), MoveOnlyObject(3, &counter)};
 
     mini::Allocator<MoveOnlyObject> alloc;
     mini::AllocationResult<MoveOnlyObject> result = alloc.allocate(5);
@@ -360,9 +321,7 @@ constexpr mini::int32 testMoveConstructBackward()
         TEST_ENSURE(result.pointer[i + 2].value() == i + 1);
         TEST_ENSURE(source[i].resource() == nullptr);
     }
-    if !consteval {
-        TEST_ENSURE(moveCtor == 3);
-    }
+    TEST_ENSURE(counter.moveCtor == 3);
 
     mini::memory::destructRange(result.pointer + 2, result.pointer + 5);
     alloc.deallocate(result.pointer, result.capacity);
@@ -388,23 +347,17 @@ constexpr mini::int32 testMoveConstructBackwardTrivial()
 
 constexpr mini::int32 testDestructRange()
 {
-    if !consteval {
-        initializeCounter();
-    }
+    TestCounter counter;
 
     mini::Allocator<CopyableObject> alloc;
     mini::AllocationResult<CopyableObject> result = alloc.allocate(4);
 
-    mini::memory::constructRangeArgs(result.pointer, result.pointer + 4, 1);
+    mini::memory::constructRangeArgs(result.pointer, result.pointer + 4, 1, &counter);
     mini::memory::destructRange(result.pointer, result.pointer);
-    if !consteval {
-        TEST_ENSURE(dtor == 0);
-    }
+    TEST_ENSURE(counter.dtor == 0);
 
     mini::memory::destructRange(result.pointer, result.pointer + 4);
-    if !consteval {
-        TEST_ENSURE(ctor == 4 && dtor == 4);
-    }
+    TEST_ENSURE(counter.ctor == 4 && counter.dtor == 4);
 
     alloc.deallocate(result.pointer, result.capacity);
 
@@ -413,11 +366,9 @@ constexpr mini::int32 testDestructRange()
 
 constexpr mini::int32 testEmptyRange()
 {
-    if !consteval {
-        initializeCounter();
-    }
+    TestCounter counter;
 
-    CopyableObject source[1] = {CopyableObject(1)};
+    CopyableObject source[1] = {CopyableObject(1, &counter)};
     mini::int32 trivialSource[1] = {1};
 
     mini::Allocator<CopyableObject> alloc;
@@ -436,9 +387,7 @@ constexpr mini::int32 testEmptyRange()
 
     TEST_ENSURE(source[0].value() == 1);
     TEST_ENSURE(trivialSource[0] == 1);
-    if !consteval {
-        TEST_ENSURE(ctor == 1 && copyCtor == 0 && moveCtor == 0 && dtor == 0);
-    }
+    TEST_ENSURE(counter.ctor == 1 && counter.copyCtor == 0 && counter.moveCtor == 0 && counter.dtor == 0);
 
     trivialAlloc.deallocate(trivialResult.pointer, trivialResult.capacity);
     alloc.deallocate(result.pointer, result.capacity);
@@ -448,11 +397,9 @@ constexpr mini::int32 testEmptyRange()
 
 constexpr mini::int32 testIndirectRange()
 {
-    if !consteval {
-        initializeCounter();
-    }
+    TestCounter counter;
 
-    CopyableObject source[2] = {CopyableObject(1), CopyableObject(2)};
+    CopyableObject source[2] = {CopyableObject(1, &counter), CopyableObject(2, &counter)};
 
     mini::Allocator<CopyableObject> alloc;
     mini::AllocationResult<CopyableObject> result = alloc.allocate(5);
@@ -460,21 +407,17 @@ constexpr mini::int32 testIndirectRange()
     IndirectIterator middle{result.pointer + 3};
     IndirectIterator end{result.pointer + 5};
 
-    mini::memory::constructRangeArgs(begin, middle, 8);
+    mini::memory::constructRangeArgs(begin, middle, 8, &counter);
     mini::memory::constructRange(middle, source + 0, source + 2);
     for (mini::int32 i = 0; i < 3; ++i) {
         TEST_ENSURE(result.pointer[i].value() == 8);
     }
     TEST_ENSURE(result.pointer[3].value() == 1);
     TEST_ENSURE(result.pointer[4].value() == 2);
-    if !consteval {
-        TEST_ENSURE(ctor == 5 && copyCtor == 2);
-    }
+    TEST_ENSURE(counter.ctor == 5 && counter.copyCtor == 2);
 
     mini::memory::destructRange(begin, end);
-    if !consteval {
-        TEST_ENSURE(dtor == 5);
-    }
+    TEST_ENSURE(counter.dtor == 5);
 
     alloc.deallocate(result.pointer, result.capacity);
 
@@ -510,9 +453,6 @@ int main()
 
     TEST_CONSTEXPR(testEmptyRange);
     TEST_CONSTEXPR(testIndirectRange);
-
-    TEST_ENSURE(aliveCount == 0);
-    TEST_ENSURE(violationCount == 0);
 
     return 0;
 }

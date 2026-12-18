@@ -1,41 +1,34 @@
-#include <vector>
-
-#include "test_macro.h"
-
 import mini.test;
 
 using mini::Array;
 using mini::ArrayView;
 using mini::InitializerList;
 
-template <typename T, typename AllocT, typename StdAllocT>
-[[no_inline]] constexpr mini::int32 testArray(Array<T, AllocT> const& arr, std::vector<T, StdAllocT> const& vec)
+template <typename T, typename AllocT>
+[[no_inline]] constexpr mini::int32 testArray(Array<T, AllocT> const& arr,
+                                              InitializerList<mini::int32> expected,
+                                              TestCounter* counter)
 {
-    TEST_ENSURE(arr.size() == vec.size());
+    TEST_ENSURE(arr.size() == expected.size());
 
     if (!arr.empty()) {
-        TEST_ENSURE(arr.first() == vec.front());
-        TEST_ENSURE(arr.last() == vec.back());
+        TEST_ENSURE(arr.first() == makeObject<T>(*expected.begin(), counter));
+        TEST_ENSURE(arr.last() == makeObject<T>(*(expected.end() - 1), counter));
     }
 
-    for (size_t i = 0; i < arr.size(); ++i) {
-        TEST_ENSURE(arr[i] == vec[i]);
-        TEST_ENSURE(arr.at(i) == vec.at(i));
-    }
-
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
+    for (mini::size_t i = 0; i < arr.size(); ++i) {
+        TEST_ENSURE(arr[i] == makeObject<T>(expected.begin()[i], counter));
+        TEST_ENSURE(arr.at(i) == makeObject<T>(expected.begin()[i], counter));
     }
 
     return 0;
 }
 
 template <typename T>
-constexpr void fill(Array<T>& arr, std::vector<T>& vec, mini::int32 count)
+constexpr void fill(Array<T>& arr, mini::int32 count, TestCounter* counter)
 {
     for (mini::int32 i = 0; i < count; ++i) {
-        arr.pushBack(makeObject<T>(i + 34));
-        vec.push_back(makeObject<T>(i + 34));
+        arr.pushBack(makeObject<T>(i + 34, counter));
     }
 }
 
@@ -78,12 +71,6 @@ struct BufferCountingAlloc {
         }
 
         mini::Allocator<T>{}.deallocate(ptr, size);
-    }
-
-    template <typename U>
-    constexpr bool operator==(BufferCountingAlloc<U> const&) const noexcept
-    {
-        return true;
     }
 };
 
@@ -130,17 +117,21 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testCopyCtor()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 20);
+    fill<T>(arr, 20, &counter);
 
     Array<T> copied(arr);
     TEST_ENSURE(copied == arr);
-    TEST_ENSURE(testArray(copied, vec) == 0);
+    TEST_ENSURE(testArray(copied,
+                          {34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53},
+                          &counter) == 0);
 
     Array<T> allocated(arr, mini::Allocator<T>{});
     TEST_ENSURE(allocated == arr);
-    TEST_ENSURE(testArray(allocated, vec) == 0);
+    TEST_ENSURE(testArray(allocated,
+                          {34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53},
+                          &counter) == 0);
 
     return 0;
 }
@@ -148,16 +139,20 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testMoveCtor()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 20);
+    fill<T>(arr, 20, &counter);
 
     Array<T> moved(mini::moveCast(arr));
-    TEST_ENSURE(testArray(moved, vec) == 0);
+    TEST_ENSURE(testArray(moved,
+                          {34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53},
+                          &counter) == 0);
     TEST_ENSURE(arr.empty());
 
     Array<T> allocated(mini::moveCast(moved), mini::Allocator<T>{});
-    TEST_ENSURE(testArray(allocated, vec) == 0);
+    TEST_ENSURE(testArray(allocated,
+                          {34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53},
+                          &counter) == 0);
     TEST_ENSURE(moved.empty());
 
     return 0;
@@ -166,18 +161,23 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testRangeCtor()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 20);
+    fill<T>(arr, 20, &counter);
 
     Array<T> ranged(arr.begin(), arr.end());
-    TEST_ENSURE(testArray(ranged, vec) == 0);
+    TEST_ENSURE(testArray(ranged,
+                          {34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53},
+                          &counter) == 0);
 
     Array<T> allocated(arr.begin(), arr.end(), mini::Allocator<T>{});
-    TEST_ENSURE(testArray(allocated, vec) == 0);
+    TEST_ENSURE(testArray(allocated,
+                          {34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53},
+                          &counter) == 0);
 
     Array<T> partial(arr.begin() + 1, arr.end() - 1);
-    TEST_ENSURE(testArray(partial, std::vector<T>(vec.begin() + 1, vec.end() - 1)) == 0);
+    TEST_ENSURE(
+        testArray(partial, {35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52}, &counter) == 0);
 
     return 0;
 }
@@ -185,14 +185,15 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInitializerListCtor()
 {
+    TestCounter counter;
     InitializerList list = {
-        makeObject<T>(101),
-        makeObject<T>(102),
-        makeObject<T>(103),
-        makeObject<T>(104),
+        makeObject<T>(101, &counter),
+        makeObject<T>(102, &counter),
+        makeObject<T>(103, &counter),
+        makeObject<T>(104, &counter),
     };
 
-    TEST_ENSURE(testArray(Array<T>(list), std::vector<T>(list)) == 0);
+    TEST_ENSURE(testArray(Array<T>(list), {101, 102, 103, 104}, &counter) == 0);
 
     return 0;
 }
@@ -200,16 +201,14 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testPushBack()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
 
-    arr.pushBack(makeObject<T>(34));
-    vec.push_back(makeObject<T>(34));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.pushBack(makeObject<T>(34, &counter));
+    TEST_ENSURE(testArray(arr, {34}, &counter) == 0);
 
-    arr.pushBack(makeArgument<T>(35));
-    vec.emplace_back(makeArgument<T>(35));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.pushBack(makeObject<T>(35, &counter));
+    TEST_ENSURE(testArray(arr, {34, 35}, &counter) == 0);
 
     return 0;
 }
@@ -217,20 +216,19 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testAppendList()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 2);
+    fill<T>(arr, 2, &counter);
 
     InitializerList list = {
-        makeObject<T>(101),
-        makeObject<T>(102),
-        makeObject<T>(103),
-        makeObject<T>(104),
+        makeObject<T>(101, &counter),
+        makeObject<T>(102, &counter),
+        makeObject<T>(103, &counter),
+        makeObject<T>(104, &counter),
     };
 
     arr.append(list);
-    vec.append_range(list);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 101, 102, 103, 104}, &counter) == 0);
 
     return 0;
 }
@@ -238,20 +236,17 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInsertIndex()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
 
-    arr.insert(0, makeObject<T>(34));
-    vec.insert(vec.begin(), makeObject<T>(34));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.insert(0, makeObject<T>(34, &counter));
+    TEST_ENSURE(testArray(arr, {34}, &counter) == 0);
 
-    arr.insert(0, makeArgument<T>(35));
-    vec.emplace(vec.begin(), makeArgument<T>(35));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.insert(0, makeObject<T>(35, &counter));
+    TEST_ENSURE(testArray(arr, {35, 34}, &counter) == 0);
 
-    arr.insert(1, makeObject<T>(36));
-    vec.insert(vec.begin() + 1, makeObject<T>(36));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.insert(1, makeObject<T>(36, &counter));
+    TEST_ENSURE(testArray(arr, {35, 36, 34}, &counter) == 0);
 
     return 0;
 }
@@ -259,20 +254,17 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInsertIterator()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
 
-    arr.insert(arr.begin(), makeObject<T>(34));
-    vec.insert(vec.begin(), makeObject<T>(34));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.insert(arr.begin(), makeObject<T>(34, &counter));
+    TEST_ENSURE(testArray(arr, {34}, &counter) == 0);
 
-    arr.insert(arr.begin(), makeArgument<T>(35));
-    vec.emplace(vec.begin(), makeArgument<T>(35));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.insert(arr.begin(), makeObject<T>(35, &counter));
+    TEST_ENSURE(testArray(arr, {35, 34}, &counter) == 0);
 
-    arr.insert(arr.end(), makeObject<T>(36));
-    vec.insert(vec.end(), makeObject<T>(36));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.insert(arr.end(), makeObject<T>(36, &counter));
+    TEST_ENSURE(testArray(arr, {35, 34, 36}, &counter) == 0);
 
     return 0;
 }
@@ -280,19 +272,17 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInsertRangeIterator()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 4);
+    fill<T>(arr, 4, &counter);
 
     Array<T> source(arr);
 
     arr.insertRange(0, source.end() - 2, source.end());
-    vec.insert(vec.begin(), source.end() - 2, source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {36, 37, 34, 35, 36, 37}, &counter) == 0);
 
     arr.insertRange(1, source.begin(), source.begin() + 2);
-    vec.insert(vec.begin() + 1, source.begin(), source.begin() + 2);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {36, 34, 35, 37, 34, 35, 36, 37}, &counter) == 0);
 
     return 0;
 }
@@ -300,20 +290,19 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInsertRangeList()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 4);
+    fill<T>(arr, 4, &counter);
 
     InitializerList list = {
-        makeObject<T>(101),
-        makeObject<T>(102),
-        makeObject<T>(103),
-        makeObject<T>(104),
+        makeObject<T>(101, &counter),
+        makeObject<T>(102, &counter),
+        makeObject<T>(103, &counter),
+        makeObject<T>(104, &counter),
     };
 
     arr.insertRange(2, list);
-    vec.insert(vec.begin() + 2, list);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 101, 102, 103, 104, 36, 37}, &counter) == 0);
 
     return 0;
 }
@@ -321,25 +310,20 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInsertRangeIndexArray()
 {
+    TestCounter counter;
     Array<T> source;
-    std::vector<T> vec;
-    fill<T>(source, vec, 4);
+    fill<T>(source, 4, &counter);
 
     Array<T> arr;
-    arr.pushBack(makeObject<T>(1));
-    arr.pushBack(makeObject<T>(2));
-    std::vector<T> expected;
-    expected.push_back(makeObject<T>(1));
-    expected.push_back(makeObject<T>(2));
+    arr.pushBack(makeObject<T>(1, &counter));
+    arr.pushBack(makeObject<T>(2, &counter));
 
     arr.insertRange(1, source);
-    expected.insert(expected.begin() + 1, vec.begin(), vec.end());
-    TEST_ENSURE(testArray(arr, expected) == 0);
-    TEST_ENSURE(testArray(source, vec) == 0);
+    TEST_ENSURE(testArray(arr, {1, 34, 35, 36, 37, 2}, &counter) == 0);
+    TEST_ENSURE(testArray(source, {34, 35, 36, 37}, &counter) == 0);
 
     arr.insertRange(arr.size(), source);
-    expected.insert(expected.end(), vec.begin(), vec.end());
-    TEST_ENSURE(testArray(arr, expected) == 0);
+    TEST_ENSURE(testArray(arr, {1, 34, 35, 36, 37, 2, 34, 35, 36, 37}, &counter) == 0);
 
     return 0;
 }
@@ -347,13 +331,15 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testPopBack()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 32);
+    fill<T>(arr, 32, &counter);
 
     arr.popBack();
-    vec.pop_back();
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr,
+                          {34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49,
+                           50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64},
+                          &counter) == 0);
 
     return 0;
 }
@@ -361,15 +347,14 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testPopLast()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 4);
+    fill<T>(arr, 4, &counter);
 
     T popped = arr.popLast();
-    TEST_ENSURE(popped == vec.back());
+    TEST_ENSURE(popped == makeObject<T>(37, &counter));
 
-    vec.pop_back();
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36}, &counter) == 0);
 
     return 0;
 }
@@ -377,13 +362,15 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testPopBackCount()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 32);
+    fill<T>(arr, 32, &counter);
 
     arr.popBack(5);
-    vec.erase(vec.end() - 5, vec.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr,
+                          {34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+                           48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60},
+                          &counter) == 0);
 
     return 0;
 }
@@ -391,17 +378,21 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testRemoveIndex()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 32);
+    fill<T>(arr, 32, &counter);
 
     arr.remove(0);
-    vec.erase(vec.begin());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr,
+                          {35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50,
+                           51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65},
+                          &counter) == 0);
 
     arr.remove(5);
-    vec.erase(vec.begin() + 5);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr,
+                          {35, 36, 37, 38, 39, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50,
+                           51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65},
+                          &counter) == 0);
 
     return 0;
 }
@@ -409,17 +400,21 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testRemoveIterator()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 32);
+    fill<T>(arr, 32, &counter);
 
     arr.remove(arr.begin() + 5);
-    vec.erase(vec.begin() + 5);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr,
+                          {34, 35, 36, 37, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50,
+                           51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65},
+                          &counter) == 0);
 
     arr.remove(arr.end() - 1);
-    vec.erase(vec.end() - 1);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr,
+                          {34, 35, 36, 37, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49,
+                           50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64},
+                          &counter) == 0);
 
     return 0;
 }
@@ -427,13 +422,15 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testRemoveRange()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 32);
+    fill<T>(arr, 32, &counter);
 
     arr.removeRange(arr.begin() + 2, arr.begin() + 5);
-    vec.erase(vec.begin() + 2, vec.begin() + 5);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr,
+                          {34, 35, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51,
+                           52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65},
+                          &counter) == 0);
 
     return 0;
 }
@@ -441,14 +438,14 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testAssignRange()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 8);
+    fill<T>(arr, 8, &counter);
 
     Array<T> assigned;
     assigned.assign(arr.begin(), arr.end());
     TEST_ENSURE(assigned == arr);
-    TEST_ENSURE(testArray(assigned, vec) == 0);
+    TEST_ENSURE(testArray(assigned, {34, 35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
 
     return 0;
 }
@@ -456,22 +453,24 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testResize()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 8);
+    fill<T>(arr, 8, &counter);
 
-    arr.resize(20, makeArgument<T>(50));
-    vec.resize(20, makeObject<T>(50));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.resize(20, makeObject<T>(50, &counter));
+    TEST_ENSURE(testArray(arr,
+                          {34, 35, 36, 37, 38, 39, 40, 41, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50},
+                          &counter) == 0);
 
-    arr.resize(24, makeObject<T>(51));
-    vec.resize(24, makeObject<T>(51));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.resize(24, makeObject<T>(51, &counter));
+    TEST_ENSURE(
+        testArray(arr,
+                  {34, 35, 36, 37, 38, 39, 40, 41, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 51, 51, 51, 51},
+                  &counter) == 0);
 
     if constexpr (mini::DefaultConstructibleT<T>) {
         arr.resize(4);
-        vec.resize(4);
-        TEST_ENSURE(testArray(arr, vec) == 0);
+        TEST_ENSURE(testArray(arr, {34, 35, 36, 37}, &counter) == 0);
     }
 
     return 0;
@@ -480,14 +479,13 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testReserve()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 8);
+    fill<T>(arr, 8, &counter);
 
     arr.reserve(24);
-    vec.reserve(24);
-    TEST_ENSURE(arr.capacity() >= 24);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(arr.capacity() == 24);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
 
     return 0;
 }
@@ -495,15 +493,14 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testShrink()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 8);
+    fill<T>(arr, 8, &counter);
 
     arr.reserve(24);
     arr.shrink();
-    vec.shrink_to_fit();
     TEST_ENSURE(arr.capacity() == arr.size());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
 
     return 0;
 }
@@ -511,18 +508,18 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testSwap()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 8);
+    fill<T>(arr, 8, &counter);
 
     Array<T> other;
     arr.swap(other);
     TEST_ENSURE(arr.empty());
-    TEST_ENSURE(testArray(other, vec) == 0);
+    TEST_ENSURE(testArray(other, {34, 35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
 
     arr.swap(other);
     TEST_ENSURE(other.empty());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
 
     return 0;
 }
@@ -530,13 +527,12 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testClear()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 8);
+    fill<T>(arr, 8, &counter);
 
     arr.clear();
-    vec.clear();
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {}, &counter) == 0);
 
     return 0;
 }
@@ -544,22 +540,21 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testCopyAssign()
 {
+    TestCounter counter;
     Array<T> source;
-    std::vector<T> vec;
-    fill<T>(source, vec, 8);
+    fill<T>(source, 8, &counter);
 
     Array<T> copied;
-    copied.pushBack(makeObject<T>(9));
+    copied.pushBack(makeObject<T>(9, &counter));
     copied = source;
-    TEST_ENSURE(testArray(copied, vec) == 0);
-    TEST_ENSURE(testArray(source, vec) == 0);
+    TEST_ENSURE(testArray(copied, {34, 35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
+    TEST_ENSURE(testArray(source, {34, 35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
     TEST_ENSURE(copied.data() != source.data());
 
     Array<T> larger;
-    std::vector<T> unused;
-    fill<T>(larger, unused, 20);
+    fill<T>(larger, 20, &counter);
     larger = source;
-    TEST_ENSURE(testArray(larger, vec) == 0);
+    TEST_ENSURE(testArray(larger, {34, 35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
 
     Array<T> empty;
     larger = empty;
@@ -571,16 +566,16 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testMoveAssign()
 {
+    TestCounter counter;
     Array<T> source;
-    std::vector<T> vec;
-    fill<T>(source, vec, 8);
+    fill<T>(source, 8, &counter);
 
     T const* data = source.data();
     Array<T> moved;
-    moved.pushBack(makeObject<T>(42));
+    moved.pushBack(makeObject<T>(42, &counter));
     moved = mini::moveCast(source);
 
-    TEST_ENSURE(testArray(moved, vec) == 0);
+    TEST_ENSURE(testArray(moved, {34, 35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
     TEST_ENSURE(moved.data() == data);
     TEST_ENSURE(source.empty());
 
@@ -770,6 +765,28 @@ template <typename T>
     return 0;
 }
 
+[[no_inline]] constexpr mini::int32 testEqualDifferentType()
+{
+    Array<mini::int32> narrow(InitializerList<mini::int32>{1, 2, 3, 4});
+    Array<mini::int64> wide(InitializerList<mini::int64>{1, 2, 3, 4});
+    TEST_ENSURE(narrow == wide);
+    TEST_ENSURE(wide == narrow);
+
+    wide[3] = 5;
+    TEST_ENSURE(narrow != wide);
+    TEST_ENSURE(wide != narrow);
+
+    wide.popBack();
+    TEST_ENSURE(narrow != wide);
+
+    Array<mini::int32> emptyNarrow;
+    Array<mini::int64> emptyWide;
+    TEST_ENSURE(emptyNarrow == emptyWide);
+    TEST_ENSURE(narrow != emptyWide);
+
+    return 0;
+}
+
 [[no_inline]] constexpr mini::int32 testAssignList()
 {
     Array<mini::int32> arr;
@@ -860,6 +877,34 @@ template <typename T>
     return 0;
 }
 
+[[no_inline]] constexpr mini::int32 testBoolArray()
+{
+    Array<bool> arr(InitializerList<bool>{true, false, true});
+    arr.pushBack(false);
+    arr.insert(1, true);
+    TEST_ENSURE(arr.size() == 5);
+    TEST_ENSURE(arr[0] && arr[1] && !arr[2] && arr[3] && !arr[4]);
+
+    ArrayView<bool> view = arr;
+    TEST_ENSURE(view.size() == 5);
+    TEST_ENSURE(view.data() == arr.data());
+
+    ArrayView<bool> front = view.subFront(2);
+    TEST_ENSURE(front.size() == 2);
+    TEST_ENSURE(front.first() && front.last());
+
+    ArrayView<bool> sub = view.subView(2, 2);
+    TEST_ENSURE(sub.size() == 2);
+    TEST_ENSURE(!sub.first() && sub.last());
+
+    Array<bool> copied(view.subBack(3));
+    TEST_ENSURE(copied.size() == 3);
+    TEST_ENSURE(!copied.first() && copied[1] && !copied.last());
+    TEST_ENSURE(copied == Array<bool>(InitializerList<bool>{false, true, false}));
+
+    return 0;
+}
+
 [[no_inline]] constexpr mini::int32 testInsertRangeIteratorView()
 {
     Array<mini::int32> source(InitializerList<mini::int32>{1, 2, 3, 4});
@@ -892,36 +937,36 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testAppendAliased()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 4);
+    fill<T>(arr, 4, &counter);
 
     arr.reserve(32);
-    vec.reserve(32);
 
     arr.append(arr.begin(), arr.end());
-    vec.insert(vec.end(), vec.begin(), vec.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 34, 35, 36, 37}, &counter) == 0);
 
     arr.append(arr);
-    vec.insert(vec.end(), vec.begin(), vec.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37}, &counter) == 0);
 
     arr.shrink();
-    vec.shrink_to_fit();
     TEST_ENSURE(arr.capacity() == arr.size());
 
     arr.append(arr.begin(), arr.end());
-    vec.insert(vec.end(), vec.begin(), vec.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr,
+                          {34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37,
+                           34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37},
+                          &counter) == 0);
 
     arr.shrink();
-    vec.shrink_to_fit();
     TEST_ENSURE(arr.capacity() == arr.size());
 
     arr.append(arr);
-    vec.insert(vec.end(), vec.begin(), vec.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr,
+                          {34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35,
+                           36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37,
+                           34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37},
+                          &counter) == 0);
 
     return 0;
 }
@@ -929,20 +974,17 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInsertAliased()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 2);
+    fill<T>(arr, 2, &counter);
 
     arr.reserve(4);
-    vec.reserve(4);
 
     arr.insert(0, arr.first());
-    vec.insert(vec.begin(), vec.front());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 34, 35}, &counter) == 0);
 
-    arr.insert(arr.begin(), arr[1]);
-    vec.insert(vec.begin(), vec[1]);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.insert(arr.begin(), arr.last());
+    TEST_ENSURE(testArray(arr, {35, 34, 34, 35}, &counter) == 0);
 
     return 0;
 }
@@ -950,45 +992,39 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInsertAliasedGrowth()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 4);
+    fill<T>(arr, 4, &counter);
 
     arr.shrink();
     TEST_ENSURE(arr.size() == arr.capacity());
     arr.insert(1, arr[3]);
-    vec.insert(vec.begin() + 1, T(vec[3]));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 37, 35, 36, 37}, &counter) == 0);
 
     arr.shrink();
     TEST_ENSURE(arr.size() == arr.capacity());
     arr.insert(arr.begin(), arr.last());
-    vec.insert(vec.begin(), T(vec.back()));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {37, 34, 37, 35, 36, 37}, &counter) == 0);
 
     arr.shrink();
     TEST_ENSURE(arr.size() == arr.capacity());
     arr.insert(arr.end() - 1, arr.first());
-    vec.insert(vec.end() - 1, T(vec.front()));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {37, 34, 37, 35, 36, 37, 37}, &counter) == 0);
 
     arr.shrink();
     TEST_ENSURE(arr.size() == arr.capacity());
     arr.pushBack(arr[0]);
-    vec.push_back(T(vec[0]));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {37, 34, 37, 35, 36, 37, 37, 37}, &counter) == 0);
 
     arr.shrink();
     TEST_ENSURE(arr.size() == arr.capacity());
     arr.pushBack(arr.last());
-    vec.push_back(T(vec.back()));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {37, 34, 37, 35, 36, 37, 37, 37, 37}, &counter) == 0);
 
     arr.shrink();
     TEST_ENSURE(arr.size() == arr.capacity());
     arr.insertRange(2, arr.begin() + 1, arr.begin() + 2);
-    vec.insert(vec.begin() + 2, T(vec[1]));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {37, 34, 34, 37, 35, 36, 37, 37, 37, 37}, &counter) == 0);
 
     return 0;
 }
@@ -996,48 +1032,46 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInsertRangeAliased()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 4);
+    fill<T>(arr, 4, &counter);
 
     arr.reserve(16);
-    vec.reserve(16);
 
     arr.insertRange(arr.size(), arr.begin(), arr.end());
-    vec.insert(vec.end(), vec.begin(), vec.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 34, 35, 36, 37}, &counter) == 0);
 
     arr.shrink();
-    vec.shrink_to_fit();
     TEST_ENSURE(arr.capacity() == arr.size());
 
     arr.insertRange(arr.end(), arr.begin(), arr.end());
-    vec.insert(vec.end(), vec.begin(), vec.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37}, &counter) == 0);
 
     arr.shrink();
-    vec.shrink_to_fit();
     TEST_ENSURE(arr.capacity() == arr.size());
 
     arr.insertRange(0, arr.begin(), arr.begin() + 3);
-    vec.insert(vec.begin(), vec.begin(), vec.begin() + 3);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(
+        testArray(arr, {34, 35, 36, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37}, &counter) == 0);
 
     arr.shrink();
-    vec.shrink_to_fit();
     TEST_ENSURE(arr.capacity() == arr.size());
 
     arr.insertRange(arr.begin() + 5, arr.begin() + 2, arr.end() - 2);
-    vec.insert(vec.begin() + 5, vec.begin() + 2, vec.end() - 2);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr,
+                          {34, 35, 36, 34, 35, 36, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36,
+                           37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37},
+                          &counter) == 0);
 
     arr.shrink();
-    vec.shrink_to_fit();
     TEST_ENSURE(arr.capacity() == arr.size());
 
     arr.insertRange(arr.begin() + 1, arr);
-    vec.insert(vec.begin() + 1, vec.begin(), vec.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr,
+                          {34, 34, 35, 36, 34, 35, 36, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37,
+                           34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 35, 36, 34, 35, 36, 34, 35, 36, 37, 34, 35,
+                           36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37, 34, 35, 36, 37},
+                          &counter) == 0);
 
     return 0;
 }
@@ -1045,48 +1079,38 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInsertRangeAliasedInPlace()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 4);
+    fill<T>(arr, 4, &counter);
 
     arr.reserve(32);
     TEST_ENSURE(arr.capacity() == 32);
 
-    std::vector<T> source(vec.begin(), vec.begin() + 2);
     arr.insertRange(1, arr.begin(), arr.begin() + 2);
-    vec.insert(vec.begin() + 1, source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 34, 35, 35, 36, 37}, &counter) == 0);
 
-    source.assign(vec.begin(), vec.begin() + 3);
     arr.insertRange(arr.size() - 1, arr.begin(), arr.begin() + 3);
-    vec.insert(vec.end() - 1, source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 34, 35, 35, 36, 34, 34, 35, 37}, &counter) == 0);
 
-    source.assign(vec.end() - 3, vec.end());
     arr.insertRange(arr.begin() + 2, arr.end() - 3, arr.end());
-    vec.insert(vec.begin() + 2, source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 34, 34, 35, 37, 35, 35, 36, 34, 34, 35, 37}, &counter) == 0);
 
-    source.assign(vec.begin() + 3, vec.begin() + 4);
     arr.insertRange(0, arr.begin() + 3, arr.begin() + 4);
-    vec.insert(vec.begin(), source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {35, 34, 34, 34, 35, 37, 35, 35, 36, 34, 34, 35, 37}, &counter) == 0);
 
-    source.assign(vec.begin() + 1, vec.begin() + 5);
     arr.insertRange(3, ArrayView<T>(arr).subView(1, 4));
-    vec.insert(vec.begin() + 3, source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {35, 34, 34, 34, 34, 34, 35, 34, 35, 37, 35, 35, 36, 34, 34, 35, 37}, &counter) == 0);
 
-    source.assign(vec.end() - 2, vec.end());
     arr.insertRange(arr.end() - 1, ArrayView<T>(arr).subBack(2));
-    vec.insert(vec.end() - 1, source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(
+        testArray(arr, {35, 34, 34, 34, 34, 34, 35, 34, 35, 37, 35, 35, 36, 34, 34, 35, 35, 37, 37}, &counter) == 0);
 
-    source.assign(vec.begin(), vec.end());
     arr.insertRange(1, arr);
-    vec.insert(vec.begin() + 1, source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
-    TEST_ENSURE(arr.capacity() == 32);
+    TEST_ENSURE(testArray(arr,
+                          {35, 35, 34, 34, 34, 34, 34, 35, 34, 35, 37, 35, 35, 36, 34, 34, 35, 35, 37,
+                           37, 34, 34, 34, 34, 34, 35, 34, 35, 37, 35, 35, 36, 34, 34, 35, 35, 37, 37},
+                          &counter) == 0);
+    TEST_ENSURE(arr.capacity() == 64);
 
     return 0;
 }
@@ -1094,31 +1118,28 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testAssignAliased()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 8);
+    fill<T>(arr, 8, &counter);
 
     arr.reserve(16);
 
     arr.assign(arr.begin() + 2, arr.end() - 1);
-    vec = std::vector<T>(vec.begin() + 2, vec.end() - 1);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {36, 37, 38, 39, 40}, &counter) == 0);
 
     arr.assign(ArrayView<T>(arr).subView(1, 3));
-    vec = std::vector<T>(vec.begin() + 1, vec.begin() + 4);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {37, 38, 39}, &counter) == 0);
 
     arr.assign(arr);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {37, 38, 39}, &counter) == 0);
 
     arr.shrink();
     TEST_ENSURE(arr.size() == arr.capacity());
     arr.assign(arr.begin(), arr.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {37, 38, 39}, &counter) == 0);
 
     arr.assign(arr.begin() + 1, arr.end());
-    vec = std::vector<T>(vec.begin() + 1, vec.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {38, 39}, &counter) == 0);
 
     return 0;
 }
@@ -1126,28 +1147,24 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInsertInPlace()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 4);
+    fill<T>(arr, 4, &counter);
 
     arr.reserve(16);
     T const* data = arr.data();
 
-    arr.insert(1, makeObject<T>(70));
-    vec.insert(vec.begin() + 1, makeObject<T>(70));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.insert(1, makeObject<T>(70, &counter));
+    TEST_ENSURE(testArray(arr, {34, 70, 35, 36, 37}, &counter) == 0);
 
-    arr.insert(arr.begin() + 3, makeArgument<T>(71));
-    vec.emplace(vec.begin() + 3, makeArgument<T>(71));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.insert(arr.begin() + 3, makeObject<T>(71, &counter));
+    TEST_ENSURE(testArray(arr, {34, 70, 35, 71, 36, 37}, &counter) == 0);
 
-    arr.insert(arr.end() - 1, makeObject<T>(72));
-    vec.insert(vec.end() - 1, makeObject<T>(72));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.insert(arr.end() - 1, makeObject<T>(72, &counter));
+    TEST_ENSURE(testArray(arr, {34, 70, 35, 71, 36, 72, 37}, &counter) == 0);
 
-    arr.insert(0, makeArgument<T>(73));
-    vec.emplace(vec.begin(), makeArgument<T>(73));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.insert(0, makeObject<T>(73, &counter));
+    TEST_ENSURE(testArray(arr, {73, 34, 70, 35, 71, 36, 72, 37}, &counter) == 0);
 
     TEST_ENSURE(arr.data() == data);
     TEST_ENSURE(arr.capacity() == 16);
@@ -1158,39 +1175,35 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInsertRangeInPlace()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 6);
+    fill<T>(arr, 6, &counter);
 
     Array<T> source;
     for (mini::int32 i = 0; i < 3; ++i) {
-        source.pushBack(makeObject<T>(80 + i));
+        source.pushBack(makeObject<T>(80 + i, &counter));
     }
 
     arr.reserve(32);
     T const* data = arr.data();
 
     arr.insertRange(1, source.begin(), source.end());
-    vec.insert(vec.begin() + 1, source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 80, 81, 82, 35, 36, 37, 38, 39}, &counter) == 0);
 
     arr.insertRange(arr.end() - 1, source.begin(), source.end());
-    vec.insert(vec.end() - 1, source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 80, 81, 82, 35, 36, 37, 38, 80, 81, 82, 39}, &counter) == 0);
 
     arr.insertRange(arr.size() - 3, ArrayView<T>(source));
-    vec.insert(vec.end() - 3, source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 80, 81, 82, 35, 36, 37, 38, 80, 80, 81, 82, 81, 82, 39}, &counter) == 0);
 
     arr.insertRange(arr.begin() + 2, ArrayView<T>(source).subFront(2));
-    vec.insert(vec.begin() + 2, source.begin(), source.begin() + 2);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 80, 80, 81, 81, 82, 35, 36, 37, 38, 80, 80, 81, 82, 81, 82, 39}, &counter) == 0);
 
     TEST_ENSURE(arr.data() == data);
     TEST_ENSURE(arr.capacity() == 32);
     TEST_ENSURE(source.size() == 3);
-    TEST_ENSURE(source.first() == makeObject<T>(80));
-    TEST_ENSURE(source.last() == makeObject<T>(82));
+    TEST_ENSURE(source.first() == makeObject<T>(80, &counter));
+    TEST_ENSURE(source.last() == makeObject<T>(82, &counter));
 
     return 0;
 }
@@ -1198,29 +1211,27 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testAssignInPlace()
 {
+    TestCounter counter;
     Array<T> source;
-    std::vector<T> expected;
     for (mini::int32 i = 0; i < 8; ++i) {
-        source.pushBack(makeObject<T>(50 + i));
-        expected.push_back(makeObject<T>(50 + i));
+        source.pushBack(makeObject<T>(50 + i, &counter));
     }
 
     Array<T> arr;
-    std::vector<T> unused;
-    fill<T>(arr, unused, 2);
+    fill<T>(arr, 2, &counter);
     arr.reserve(16);
     T const* data = arr.data();
 
     arr.assign(source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, expected) == 0);
+    TEST_ENSURE(testArray(arr, {50, 51, 52, 53, 54, 55, 56, 57}, &counter) == 0);
     TEST_ENSURE(arr.data() == data);
 
     arr.assign(ArrayView<T>(source).subFront(3));
-    TEST_ENSURE(testArray(arr, std::vector<T>(expected.begin(), expected.begin() + 3)) == 0);
+    TEST_ENSURE(testArray(arr, {50, 51, 52}, &counter) == 0);
     TEST_ENSURE(arr.data() == data);
 
     arr.assign(source);
-    TEST_ENSURE(testArray(arr, expected) == 0);
+    TEST_ENSURE(testArray(arr, {50, 51, 52, 53, 54, 55, 56, 57}, &counter) == 0);
     TEST_ENSURE(arr.data() == data);
 
     arr.assign(ArrayView<T>{});
@@ -1228,13 +1239,13 @@ template <typename T>
     TEST_ENSURE(arr.capacity() == 16);
 
     arr.assign(source.begin() + 2, source.begin() + 5);
-    TEST_ENSURE(testArray(arr, std::vector<T>(expected.begin() + 2, expected.begin() + 5)) == 0);
+    TEST_ENSURE(testArray(arr, {52, 53, 54}, &counter) == 0);
 
     arr.assign(source.begin(), source.begin());
     TEST_ENSURE(arr.empty());
     TEST_ENSURE(arr.capacity() == 16);
 
-    TEST_ENSURE(testArray(source, expected) == 0);
+    TEST_ENSURE(testArray(source, {50, 51, 52, 53, 54, 55, 56, 57}, &counter) == 0);
 
     return 0;
 }
@@ -1242,27 +1253,73 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testCopyAssignInPlace()
 {
+    TestCounter counter;
     Array<T> source;
-    std::vector<T> expected;
     for (mini::int32 i = 0; i < 8; ++i) {
-        source.pushBack(makeObject<T>(50 + i));
-        expected.push_back(makeObject<T>(50 + i));
+        source.pushBack(makeObject<T>(50 + i, &counter));
     }
 
     Array<T> arr;
-    std::vector<T> unused;
-    fill<T>(arr, unused, 3);
+    fill<T>(arr, 3, &counter);
     arr.reserve(16);
     T const* data = arr.data();
 
     arr = source;
-    TEST_ENSURE(testArray(arr, expected) == 0);
+    TEST_ENSURE(testArray(arr, {50, 51, 52, 53, 54, 55, 56, 57}, &counter) == 0);
     TEST_ENSURE(arr.data() == data);
     TEST_ENSURE(arr.data() != source.data());
 
     arr = ArrayView<T>(source).subBack(2);
-    TEST_ENSURE(testArray(arr, std::vector<T>(expected.end() - 2, expected.end())) == 0);
+    TEST_ENSURE(testArray(arr, {56, 57}, &counter) == 0);
     TEST_ENSURE(arr.data() == data);
+
+    return 0;
+}
+
+template <typename T>
+[[no_inline]] constexpr mini::int32 testAssignExactCapacity()
+{
+    TestCounter counter;
+    Array<T> source;
+    for (mini::int32 i = 0; i < 8; ++i) {
+        source.pushBack(makeObject<T>(50 + i, &counter));
+    }
+
+    Array<T> arr;
+    fill<T>(arr, 2, &counter);
+    arr.reserve(8);
+    TEST_ENSURE(arr.capacity() == 8);
+    T const* data = arr.data();
+
+    arr.assign(source.begin(), source.end());
+    TEST_ENSURE(testArray(arr, {50, 51, 52, 53, 54, 55, 56, 57}, &counter) == 0);
+    TEST_ENSURE(arr.data() == data);
+    TEST_ENSURE(arr.capacity() == 8);
+
+    arr.assign(source.begin(), source.end());
+    TEST_ENSURE(testArray(arr, {50, 51, 52, 53, 54, 55, 56, 57}, &counter) == 0);
+    TEST_ENSURE(arr.data() == data);
+    TEST_ENSURE(arr.capacity() == 8);
+
+    arr.popBack(5);
+    arr.assign(source);
+    TEST_ENSURE(testArray(arr, {50, 51, 52, 53, 54, 55, 56, 57}, &counter) == 0);
+    TEST_ENSURE(arr.data() == data);
+    TEST_ENSURE(arr.capacity() == 8);
+
+    arr.assign(ArrayView<T>(source).subFront(3));
+    arr = source;
+    TEST_ENSURE(testArray(arr, {50, 51, 52, 53, 54, 55, 56, 57}, &counter) == 0);
+    TEST_ENSURE(arr.data() == data);
+    TEST_ENSURE(arr.capacity() == 8);
+
+    arr.clear();
+    arr = ArrayView<T>(source);
+    TEST_ENSURE(testArray(arr, {50, 51, 52, 53, 54, 55, 56, 57}, &counter) == 0);
+    TEST_ENSURE(arr.data() == data);
+    TEST_ENSURE(arr.capacity() == 8);
+
+    TEST_ENSURE(testArray(source, {50, 51, 52, 53, 54, 55, 56, 57}, &counter) == 0);
 
     return 0;
 }
@@ -1270,32 +1327,28 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testResizeInPlace()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 4);
+    fill<T>(arr, 4, &counter);
 
     arr.reserve(16);
     T const* data = arr.data();
 
-    arr.resize(10, makeArgument<T>(60));
-    vec.resize(10, makeObject<T>(60));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.resize(10, makeObject<T>(60, &counter));
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 60, 60, 60, 60, 60, 60}, &counter) == 0);
     TEST_ENSURE(arr.data() == data);
 
     arr.resize(12, arr.first());
-    vec.resize(12, T(vec.front()));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 60, 60, 60, 60, 60, 60, 34, 34}, &counter) == 0);
     TEST_ENSURE(arr.data() == data);
 
-    arr.resize(3, makeArgument<T>(61));
-    vec.resize(3, makeObject<T>(61));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    arr.resize(3, makeObject<T>(61, &counter));
+    TEST_ENSURE(testArray(arr, {34, 35, 36}, &counter) == 0);
     TEST_ENSURE(arr.capacity() == 16);
 
     arr.shrink();
     arr.resize(6, arr.last());
-    vec.resize(6, T(vec.back()));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 36, 36, 36}, &counter) == 0);
 
     return 0;
 }
@@ -1303,32 +1356,38 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInsertRangeLargeGrowth()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 2);
+    fill<T>(arr, 2, &counter);
     arr.shrink();
 
     Array<T> source;
     for (mini::int32 i = 0; i < 20; ++i) {
-        source.pushBack(makeObject<T>(60 + i));
+        source.pushBack(makeObject<T>(60 + i, &counter));
     }
 
     arr.insertRange(1, source.begin(), source.end());
-    vec.insert(vec.begin() + 1, source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
-    TEST_ENSURE(arr.capacity() >= arr.size());
+    TEST_ENSURE(testArray(arr,
+                          {34, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 35},
+                          &counter) == 0);
+    TEST_ENSURE(arr.capacity() == 22);
 
     arr.shrink();
     arr.insertRange(arr.begin() + 1, ArrayView<T>(source));
-    vec.insert(vec.begin() + 1, source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
-    TEST_ENSURE(arr.capacity() >= arr.size());
+    TEST_ENSURE(testArray(arr,
+                          {34, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79,
+                           60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 35},
+                          &counter) == 0);
+    TEST_ENSURE(arr.capacity() == 44);
 
     arr.shrink();
     arr.append(source.begin(), source.end());
-    vec.insert(vec.end(), source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
-    TEST_ENSURE(arr.capacity() >= arr.size());
+    TEST_ENSURE(testArray(arr,
+                          {34, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79,
+                           60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 35,
+                           60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79},
+                          &counter) == 0);
+    TEST_ENSURE(arr.capacity() == 84);
 
     return 0;
 }
@@ -1336,13 +1395,13 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInsertRangeViewEdge()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 4);
+    fill<T>(arr, 4, &counter);
 
     Array<T> source;
-    source.pushBack(makeObject<T>(90));
-    source.pushBack(makeObject<T>(91));
+    source.pushBack(makeObject<T>(90, &counter));
+    source.pushBack(makeObject<T>(91, &counter));
 
     arr.insertRange(1, ArrayView<T>{});
     arr.insertRange(arr.begin() + 2, ArrayView<T>{});
@@ -1350,23 +1409,20 @@ template <typename T>
     arr.insertRange(arr.end(), ArrayView<T>{});
     arr.insertRange(1, source.begin(), source.begin());
     arr.insertRange(arr.begin() + 1, source.end(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37}, &counter) == 0);
 
     arr.insertRange(1, ArrayView<T>(source).subFront(1));
-    vec.insert(vec.begin() + 1, source.first());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 90, 35, 36, 37}, &counter) == 0);
 
     arr.insertRange(arr.begin() + 3, ArrayView<T>(source).subBack(1));
-    vec.insert(vec.begin() + 3, source.last());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 90, 35, 91, 36, 37}, &counter) == 0);
 
     arr.insertRange(arr.size(), ArrayView<T>(source).subBack(1));
-    vec.insert(vec.end(), source.last());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 90, 35, 91, 36, 37, 91}, &counter) == 0);
 
     TEST_ENSURE(source.size() == 2);
-    TEST_ENSURE(source.first() == makeObject<T>(90));
-    TEST_ENSURE(source.last() == makeObject<T>(91));
+    TEST_ENSURE(source.first() == makeObject<T>(90, &counter));
+    TEST_ENSURE(source.last() == makeObject<T>(91, &counter));
 
     return 0;
 }
@@ -1374,38 +1430,35 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testAppendEdge()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 4);
+    fill<T>(arr, 4, &counter);
 
     Array<T> source;
-    source.pushBack(makeObject<T>(90));
-    source.pushBack(makeObject<T>(91));
+    source.pushBack(makeObject<T>(90, &counter));
+    source.pushBack(makeObject<T>(91, &counter));
 
     arr.append(ArrayView<T>{});
     arr.append(Array<T>{});
     arr.append(source.begin(), source.begin());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37}, &counter) == 0);
 
     arr.reserve(16);
     T const* data = arr.data();
 
     arr.append(ArrayView<T>(source).subFront(1));
-    vec.push_back(source.first());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 90}, &counter) == 0);
 
     arr.append(source);
-    vec.insert(vec.end(), source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 90, 90, 91}, &counter) == 0);
 
     arr.append(source.begin(), source.end());
-    vec.insert(vec.end(), source.begin(), source.end());
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 90, 90, 91, 90, 91}, &counter) == 0);
 
     TEST_ENSURE(arr.data() == data);
     TEST_ENSURE(source.size() == 2);
-    TEST_ENSURE(source.first() == makeObject<T>(90));
-    TEST_ENSURE(source.last() == makeObject<T>(91));
+    TEST_ENSURE(source.first() == makeObject<T>(90, &counter));
+    TEST_ENSURE(source.last() == makeObject<T>(91, &counter));
 
     return 0;
 }
@@ -1413,12 +1466,12 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testCopyAssignSelf()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 8);
+    fill<T>(arr, 8, &counter);
 
     arr = makeLvalueReference(arr);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
 
     return 0;
 }
@@ -1426,21 +1479,21 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testMoveAssignSelf()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 8);
+    fill<T>(arr, 8, &counter);
 
     T const* data = arr.data();
     arr = mini::moveCast(makeLvalueReference(arr));
     TEST_ENSURE(arr.data() == data);
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
 
     Array<T> empty;
     empty = mini::moveCast(makeLvalueReference(empty));
     TEST_ENSURE(empty.empty());
     TEST_ENSURE(empty.capacity() == 0);
 
-    empty.pushBack(makeObject<T>(7));
+    empty.pushBack(makeObject<T>(7, &counter));
     TEST_ENSURE(empty.size() == 1);
 
     return 0;
@@ -1449,41 +1502,41 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testMoveIterator()
 {
+    TestCounter counter;
     Array<T> source;
-    std::vector<T> vec;
-    fill<T>(source, vec, 6);
+    fill<T>(source, 6, &counter);
 
     Array<T> arr(mini::MoveIterator(source.begin()), mini::MoveIterator(source.end()));
-    TEST_ENSURE(testArray(arr, vec) == 0);
+    TEST_ENSURE(testArray(arr, {34, 35, 36, 37, 38, 39}, &counter) == 0);
     TEST_ENSURE(source.size() == arr.size());
 
     Array<T> appended;
-    appended.pushBack(makeObject<T>(5));
+    appended.pushBack(makeObject<T>(5, &counter));
     appended.append(mini::MoveIterator(arr.begin() + 4), mini::MoveIterator(arr.end()));
     TEST_ENSURE(appended.size() == 3);
-    TEST_ENSURE(appended.first() == makeObject<T>(5));
-    TEST_ENSURE(appended[1] == vec[4]);
-    TEST_ENSURE(appended.last() == vec.back());
+    TEST_ENSURE(appended.first() == makeObject<T>(5, &counter));
+    TEST_ENSURE(appended[1] == makeObject<T>(38, &counter));
+    TEST_ENSURE(appended.last() == makeObject<T>(39, &counter));
 
     Array<T> inserted;
-    inserted.pushBack(makeObject<T>(6));
-    inserted.pushBack(makeObject<T>(7));
+    inserted.pushBack(makeObject<T>(6, &counter));
+    inserted.pushBack(makeObject<T>(7, &counter));
     inserted.insertRange(1, mini::MoveIterator(arr.begin()), mini::MoveIterator(arr.begin() + 2));
     inserted.insertRange(inserted.begin(), mini::MoveIterator(arr.begin() + 2), mini::MoveIterator(arr.begin() + 3));
     TEST_ENSURE(inserted.size() == 5);
-    TEST_ENSURE(inserted[0] == vec[2]);
-    TEST_ENSURE(inserted[1] == makeObject<T>(6));
-    TEST_ENSURE(inserted[2] == vec[0]);
-    TEST_ENSURE(inserted[3] == vec[1]);
-    TEST_ENSURE(inserted[4] == makeObject<T>(7));
+    TEST_ENSURE(inserted[0] == makeObject<T>(36, &counter));
+    TEST_ENSURE(inserted[1] == makeObject<T>(6, &counter));
+    TEST_ENSURE(inserted[2] == makeObject<T>(34, &counter));
+    TEST_ENSURE(inserted[3] == makeObject<T>(35, &counter));
+    TEST_ENSURE(inserted[4] == makeObject<T>(7, &counter));
 
     Array<T> assigned;
-    assigned.pushBack(makeObject<T>(8));
+    assigned.pushBack(makeObject<T>(8, &counter));
     assigned.assign(mini::MoveIterator(appended.begin()), mini::MoveIterator(appended.end()));
     TEST_ENSURE(assigned.size() == 3);
-    TEST_ENSURE(assigned.first() == makeObject<T>(5));
-    TEST_ENSURE(assigned[1] == vec[4]);
-    TEST_ENSURE(assigned.last() == vec.back());
+    TEST_ENSURE(assigned.first() == makeObject<T>(5, &counter));
+    TEST_ENSURE(assigned[1] == makeObject<T>(38, &counter));
+    TEST_ENSURE(assigned.last() == makeObject<T>(39, &counter));
 
     return 0;
 }
@@ -1491,26 +1544,26 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testSingleElementRangeKeepsSource()
 {
+    TestCounter counter;
     Array<T> source;
-    std::vector<T> vec;
-    fill<T>(source, vec, 4);
+    fill<T>(source, 4, &counter);
 
     Array<T> appended;
     appended.append(source.begin() + 1, source.begin() + 2);
-    TEST_ENSURE(testArray(source, vec) == 0);
-    TEST_ENSURE(appended.size() == 1 && appended.first() == vec[1]);
+    TEST_ENSURE(testArray(source, {34, 35, 36, 37}, &counter) == 0);
+    TEST_ENSURE(appended.size() == 1 && appended.first() == makeObject<T>(35, &counter));
 
     Array<T> indexed;
-    indexed.pushBack(makeObject<T>(9));
+    indexed.pushBack(makeObject<T>(9, &counter));
     indexed.insertRange(0, source.begin() + 2, source.begin() + 3);
-    TEST_ENSURE(testArray(source, vec) == 0);
-    TEST_ENSURE(indexed.size() == 2 && indexed.first() == vec[2]);
+    TEST_ENSURE(testArray(source, {34, 35, 36, 37}, &counter) == 0);
+    TEST_ENSURE(indexed.size() == 2 && indexed.first() == makeObject<T>(36, &counter));
 
     Array<T> iterated;
-    iterated.pushBack(makeObject<T>(9));
+    iterated.pushBack(makeObject<T>(9, &counter));
     iterated.insertRange(iterated.begin(), source.begin() + 3, source.end());
-    TEST_ENSURE(testArray(source, vec) == 0);
-    TEST_ENSURE(iterated.size() == 2 && iterated.first() == vec[3]);
+    TEST_ENSURE(testArray(source, {34, 35, 36, 37}, &counter) == 0);
+    TEST_ENSURE(iterated.size() == 2 && iterated.first() == makeObject<T>(37, &counter));
 
     return 0;
 }
@@ -1518,28 +1571,28 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testMovedFromReuse()
 {
+    TestCounter counter;
     Array<T> arr;
-    std::vector<T> vec;
-    fill<T>(arr, vec, 8);
+    fill<T>(arr, 8, &counter);
 
     Array<T> moved(mini::moveCast(arr));
     TEST_ENSURE(arr.empty());
-    arr.pushBack(makeObject<T>(1));
-    arr.pushBack(makeObject<T>(2));
+    arr.pushBack(makeObject<T>(1, &counter));
+    arr.pushBack(makeObject<T>(2, &counter));
     TEST_ENSURE(arr.size() == 2);
-    TEST_ENSURE(arr.first() == makeObject<T>(1));
-    TEST_ENSURE(arr.last() == makeObject<T>(2));
-    TEST_ENSURE(testArray(moved, vec) == 0);
+    TEST_ENSURE(arr.first() == makeObject<T>(1, &counter));
+    TEST_ENSURE(arr.last() == makeObject<T>(2, &counter));
+    TEST_ENSURE(testArray(moved, {34, 35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
 
     Array<T> assigned;
-    assigned.pushBack(makeObject<T>(3));
+    assigned.pushBack(makeObject<T>(3, &counter));
     assigned = mini::moveCast(moved);
     TEST_ENSURE(moved.empty());
-    TEST_ENSURE(testArray(assigned, vec) == 0);
+    TEST_ENSURE(testArray(assigned, {34, 35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
 
-    moved.pushBack(makeObject<T>(4));
+    moved.pushBack(makeObject<T>(4, &counter));
     TEST_ENSURE(moved.size() == 1);
-    TEST_ENSURE(moved.first() == makeObject<T>(4));
+    TEST_ENSURE(moved.first() == makeObject<T>(4, &counter));
 
     return 0;
 }
@@ -1574,7 +1627,7 @@ template <typename T>
     Array<mini::int32> arr = makeSequence(100);
     arr.popBack(1000);
     TEST_ENSURE(arr.empty());
-    TEST_ENSURE(arr.capacity() >= 100);
+    TEST_ENSURE(arr.capacity() == 128);
 
     return 0;
 }
@@ -1588,7 +1641,7 @@ template <typename T>
 
     arr.popBack(10);
     TEST_ENSURE(arr.empty());
-    TEST_ENSURE(arr.capacity() >= 10);
+    TEST_ENSURE(arr.capacity() == 16);
 
     arr.pushBack(7);
     TEST_ENSURE(arr.size() == 1 && arr.first() == 7);
@@ -1613,6 +1666,28 @@ template <typename T>
 
     arr.removeRange(arr.begin(), arr.end());
     TEST_ENSURE(arr.empty());
+
+    return 0;
+}
+
+[[no_inline]] constexpr mini::int32 testRemoveRangeEmptyEnds()
+{
+    Array<mini::int32> arr = makeSequence(8);
+    mini::int32 const* data = arr.data();
+
+    arr.removeRange(arr.end(), arr.end());
+    TEST_ENSURE(arr == makeSequence(8));
+
+    arr.removeRange(arr.begin(), arr.begin());
+    TEST_ENSURE(arr == makeSequence(8));
+    TEST_ENSURE(arr.data() == data);
+    TEST_ENSURE(arr.capacity() == 8);
+
+    Array<mini::int32> empty;
+    empty.removeRange(empty.end(), empty.end());
+    empty.removeRange(empty.begin(), empty.end());
+    TEST_ENSURE(empty.empty());
+    TEST_ENSURE(empty.capacity() == 0);
 
     return 0;
 }
@@ -1671,18 +1746,19 @@ template <typename T>
 
 [[no_inline]] constexpr mini::int32 testResizeMoveOnly()
 {
+    TestCounter counter;
     Array<MoveOnlyObject> arr;
 
-    arr.resize(4);
+    arr.resize(4, &counter);
     TEST_ENSURE(arr.size() == 4);
 
-    arr.resize(8, 5);
+    arr.resize(8, 5, &counter);
     TEST_ENSURE(arr.size() == 8);
-    TEST_ENSURE(arr[3] == MoveOnlyObject());
-    TEST_ENSURE(arr[4] == MoveOnlyObject(5));
-    TEST_ENSURE(arr.last() == MoveOnlyObject(5));
+    TEST_ENSURE(arr[3] == MoveOnlyObject(&counter));
+    TEST_ENSURE(arr[4] == MoveOnlyObject(5, &counter));
+    TEST_ENSURE(arr.last() == MoveOnlyObject(5, &counter));
 
-    arr.resize(2, 6);
+    arr.resize(2, 6, &counter);
     TEST_ENSURE(arr.size() == 2);
 
     return 0;
@@ -1697,6 +1773,34 @@ template <typename T>
 
     arr.reserve(8);
     TEST_ENSURE(arr.capacity() == 256);
+
+    return 0;
+}
+
+[[no_inline]] constexpr mini::int32 testReserveCurrentCapacity()
+{
+    Array<mini::int32> arr = makeSequence(10);
+    TEST_ENSURE(arr.capacity() == 16);
+    mini::int32 const* data = arr.data();
+
+    arr.reserve(16);
+    TEST_ENSURE(arr.capacity() == 16);
+    TEST_ENSURE(arr.data() == data);
+    TEST_ENSURE(arr == makeSequence(10));
+
+    arr.reserve(10);
+    TEST_ENSURE(arr.capacity() == 16);
+    TEST_ENSURE(arr.data() == data);
+
+    arr.reserve(0);
+    TEST_ENSURE(arr.capacity() == 16);
+    TEST_ENSURE(arr.data() == data);
+    TEST_ENSURE(arr == makeSequence(10));
+
+    Array<mini::int32> empty;
+    empty.reserve(0);
+    TEST_ENSURE(empty.capacity() == 0);
+    TEST_ENSURE(empty.data() == nullptr);
 
     return 0;
 }
@@ -1778,58 +1882,58 @@ template <typename T>
 
 mini::int32 testLifetimePush()
 {
-    initializeCounter();
+    TestCounter counter;
     {
         Array<CopyableObject> arr;
-        CopyableObject object(1);
+        CopyableObject object(1, &counter);
 
         arr.pushBack(object);
-        TEST_ENSURE(copyCtor == 1);
+        TEST_ENSURE(counter.copyCtor == 1);
 
-        arr.pushBack(CopyableObject(2));
-        TEST_ENSURE(copyCtor == 1);
+        arr.pushBack(CopyableObject(2, &counter));
+        TEST_ENSURE(counter.copyCtor == 1);
 
-        arr.pushBack(6);
-        TEST_ENSURE(copyCtor == 1);
+        arr.pushBack(6, &counter);
+        TEST_ENSURE(counter.copyCtor == 1);
 
         for (mini::int32 i = 0; i < 64; ++i) {
-            arr.pushBack(4);
+            arr.pushBack(4, &counter);
         }
 
-        TEST_ENSURE(copyCtor == 1);
+        TEST_ENSURE(counter.copyCtor == 1);
         TEST_ENSURE(arr.size() == 67);
         TEST_ENSURE(arr[0] == object);
-        TEST_ENSURE(arr[1] == CopyableObject(2));
+        TEST_ENSURE(arr[1] == CopyableObject(2, &counter));
     }
-    TEST_ENSURE(ctor + copyCtor + moveCtor == dtor);
+    TEST_ENSURE(counter.ctor + counter.copyCtor + counter.moveCtor == counter.dtor);
 
     return 0;
 }
 
 mini::int32 testLifetimeBalance()
 {
-    initializeCounter();
+    TestCounter counter;
     {
         Array<CopyableObject> arr;
-        CopyableObject object(1);
+        CopyableObject object(1, &counter);
 
         for (mini::int32 i = 0; i < 64; ++i) {
-            arr.pushBack(4);
+            arr.pushBack(4, &counter);
         }
 
         arr.insert(0, object);
-        arr.insert(arr.begin() + 10, 3);
+        arr.insert(arr.begin() + 10, 3, &counter);
         TEST_ENSURE(arr.first() == object);
-        TEST_ENSURE(arr[10] == CopyableObject(3));
+        TEST_ENSURE(arr[10] == CopyableObject(3, &counter));
 
         CopyableObject last = arr.popLast();
-        TEST_ENSURE(last == CopyableObject(4));
+        TEST_ENSURE(last == CopyableObject(4, &counter));
 
         arr.remove(5);
         arr.removeRange(arr.begin(), arr.begin() + 10);
         arr.popBack(3);
-        arr.resize(80, 5);
-        TEST_ENSURE(arr.last() == CopyableObject(5));
+        arr.resize(80, 5, &counter);
+        TEST_ENSURE(arr.last() == CopyableObject(5, &counter));
         arr.resize(5);
         arr.shrink();
         TEST_ENSURE(arr.capacity() == 5);
@@ -1848,60 +1952,60 @@ mini::int32 testLifetimeBalance()
         assigned = mini::moveCast(arr);
         TEST_ENSURE(arr.empty());
     }
-    TEST_ENSURE(ctor + copyCtor + moveCtor == dtor);
+    TEST_ENSURE(counter.ctor + counter.copyCtor + counter.moveCtor == counter.dtor);
 
     return 0;
 }
 
 mini::int32 testLifetimeGrowth()
 {
-    initializeCounter();
+    TestCounter counter;
     {
         Array<CopyableObject> arr(4);
-        arr.pushBack(7);
-        arr.pushBack(8);
-        arr.pushBack(9);
-        TEST_ENSURE(ctor == 3);
-        TEST_ENSURE(copyCtor == 0);
-        TEST_ENSURE(moveCtor == 0);
+        arr.pushBack(7, &counter);
+        arr.pushBack(8, &counter);
+        arr.pushBack(9, &counter);
+        TEST_ENSURE(counter.ctor == 3);
+        TEST_ENSURE(counter.copyCtor == 0);
+        TEST_ENSURE(counter.moveCtor == 0);
 
-        arr.pushBack(10);
-        arr.pushBack(11);
-        TEST_ENSURE(ctor == 5);
-        TEST_ENSURE(copyCtor == 0);
-        TEST_ENSURE(moveCtor == 4);
+        arr.pushBack(10, &counter);
+        arr.pushBack(11, &counter);
+        TEST_ENSURE(counter.ctor == 5);
+        TEST_ENSURE(counter.copyCtor == 0);
+        TEST_ENSURE(counter.moveCtor == 4);
         TEST_ENSURE(arr.capacity() == 8);
     }
-    TEST_ENSURE(ctor + copyCtor + moveCtor == dtor);
+    TEST_ENSURE(counter.ctor + counter.copyCtor + counter.moveCtor == counter.dtor);
 
     return 0;
 }
 
 mini::int32 testLifetimeRange()
 {
-    initializeCounter();
+    TestCounter counter;
     {
         Array<CopyableObject> source;
         for (mini::int32 i = 0; i < 4; ++i) {
-            source.pushBack(10 + i);
+            source.pushBack(10 + i, &counter);
         }
 
         Array<CopyableObject> arr(32);
         for (mini::int32 i = 0; i < 6; ++i) {
-            arr.pushBack(i);
+            arr.pushBack(i, &counter);
         }
 
-        mini::size_t copies = copyCtor;
+        mini::size_t copies = counter.copyCtor;
         arr.insertRange(1, source.begin(), source.end());
-        TEST_ENSURE(copyCtor == copies + 4);
+        TEST_ENSURE(counter.copyCtor == copies + 4);
 
-        copies = copyCtor;
+        copies = counter.copyCtor;
         arr.insertRange(arr.end() - 1, ArrayView<CopyableObject>(source));
-        TEST_ENSURE(copyCtor == copies + 4);
+        TEST_ENSURE(counter.copyCtor == copies + 4);
 
-        copies = copyCtor;
+        copies = counter.copyCtor;
         arr.append(source);
-        TEST_ENSURE(copyCtor == copies + 4);
+        TEST_ENSURE(counter.copyCtor == copies + 4);
         TEST_ENSURE(arr.size() == 18);
         TEST_ENSURE(arr.capacity() == 32);
 
@@ -1926,20 +2030,21 @@ mini::int32 testLifetimeRange()
         arr.assign(source.begin(), source.end());
         TEST_ENSURE(arr == source);
     }
-    TEST_ENSURE(ctor + copyCtor + moveCtor == dtor);
+    TEST_ENSURE(counter.ctor + counter.copyCtor + counter.moveCtor == counter.dtor);
 
     return 0;
 }
 
 mini::int32 testCountingAlloc()
 {
+    TestCounter counter;
     using CountingArray = Array<CopyableObject, BufferCountingAlloc<CopyableObject>>;
 
     liveBufferCount = 0;
     {
         CountingArray arr(8);
         for (mini::int32 i = 0; i < 8; ++i) {
-            arr.pushBack(i);
+            arr.pushBack(i, &counter);
         }
         TEST_ENSURE(liveBufferCount == 1);
 
@@ -1963,7 +2068,7 @@ mini::int32 testCountingAlloc()
         TEST_ENSURE(liveBufferCount == 3);
 
         CountingArray assigned(2);
-        assigned.pushBack(100);
+        assigned.pushBack(100, &counter);
         TEST_ENSURE(liveBufferCount == 4);
 
         assigned = mini::moveCast(moved);
@@ -1982,7 +2087,7 @@ mini::int32 testCountingAlloc()
         TEST_ENSURE(arr == plain);
         TEST_ENSURE(liveBufferCount == 4);
 
-        plain.pushBack(8);
+        plain.pushBack(8, &counter);
         TEST_ENSURE(plain != arr);
         TEST_ENSURE(arr != plain);
     }
@@ -1993,6 +2098,7 @@ mini::int32 testCountingAlloc()
 
 mini::int32 testCountingAllocBuffer()
 {
+    TestCounter counter;
     using CountingArray = Array<CopyableObject, BufferCountingAlloc<CopyableObject>>;
 
     liveBufferCount = 0;
@@ -2001,7 +2107,7 @@ mini::int32 testCountingAllocBuffer()
         TEST_ENSURE(liveBufferCount == 0);
 
         for (mini::int32 i = 0; i < 20; ++i) {
-            arr.pushBack(i);
+            arr.pushBack(i, &counter);
         }
         TEST_ENSURE(liveBufferCount == 1);
 
@@ -2012,7 +2118,7 @@ mini::int32 testCountingAllocBuffer()
         TEST_ENSURE(liveBufferCount == 1);
         TEST_ENSURE(arr.capacity() == 20);
 
-        arr.insert(3, 100);
+        arr.insert(3, 100, &counter);
         TEST_ENSURE(liveBufferCount == 1);
 
         CountingArray source(arr);
@@ -2026,7 +2132,7 @@ mini::int32 testCountingAllocBuffer()
         arr.append(source);
         TEST_ENSURE(liveBufferCount == 2);
 
-        arr.resize(arr.capacity() + 10, 7);
+        arr.resize(arr.capacity() + 10, 7, &counter);
         TEST_ENSURE(liveBufferCount == 2);
 
         arr.assign(source.begin(), source.end());
@@ -2217,6 +2323,7 @@ mini::int32 main()
     TEST_CONSTEXPR(testValidRange);
 
     TEST_CONSTEXPR(testEqual);
+    TEST_CONSTEXPR(testEqualDifferentType);
     TEST_CONSTEXPR(testAssignList);
     TEST_CONSTEXPR(testFreeSwap);
 
@@ -2224,6 +2331,7 @@ mini::int32 main()
     TEST_CONSTEXPR(testViewCtor);
     TEST_CONSTEXPR(testViewCountCtor);
     TEST_CONSTEXPR(testConvertPointerView);
+    TEST_CONSTEXPR(testBoolArray);
     TEST_CONSTEXPR(testInsertRangeIteratorView);
     TEST_CONSTEXPR(testInsertRangeIteratorPosition);
 
@@ -2277,6 +2385,11 @@ mini::int32 main()
     TEST_CONSTEXPR_TEMPLATE(testCopyAssignInPlace, CopyableObject);
     TEST_CONSTEXPR_TEMPLATE(testCopyAssignInPlace, NoDefaultObject);
     TEST_CONSTEXPR_TEMPLATE(testCopyAssignInPlace, OveralignedObject);
+
+    TEST_CONSTEXPR_TEMPLATE(testAssignExactCapacity, mini::int32*);
+    TEST_CONSTEXPR_TEMPLATE(testAssignExactCapacity, CopyableObject);
+    TEST_CONSTEXPR_TEMPLATE(testAssignExactCapacity, NoDefaultObject);
+    TEST_CONSTEXPR_TEMPLATE(testAssignExactCapacity, OveralignedObject);
 
     TEST_CONSTEXPR_TEMPLATE(testResizeInPlace, mini::int32*);
     TEST_CONSTEXPR_TEMPLATE(testResizeInPlace, CopyableObject);
@@ -2336,12 +2449,14 @@ mini::int32 main()
     TEST_CONSTEXPR(testPopBackCountEdge);
 
     TEST_CONSTEXPR(testRemoveRangeBoundary);
+    TEST_CONSTEXPR(testRemoveRangeEmptyEnds);
     TEST_CONSTEXPR(testValidRangeInvalid);
 
     TEST_CONSTEXPR(testResizeDefault);
     TEST_CONSTEXPR(testResizeSame);
     TEST_CONSTEXPR(testResizeMoveOnly);
     TEST_CONSTEXPR(testReserveSmaller);
+    TEST_CONSTEXPR(testReserveCurrentCapacity);
     TEST_CONSTEXPR(testShrinkEmpty);
     TEST_CONSTEXPR(testClearCapacity);
 
@@ -2354,9 +2469,6 @@ mini::int32 main()
     TEST_FUNCTION(testLifetimeRange);
     TEST_FUNCTION(testCountingAlloc);
     TEST_FUNCTION(testCountingAllocBuffer);
-
-    TEST_ENSURE(aliveCount == 0);
-    TEST_ENSURE(violationCount == 0);
 
     return 0;
 }

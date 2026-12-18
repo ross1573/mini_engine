@@ -1,7 +1,3 @@
-#include <compare>
-
-#include "test_macro.h"
-
 import mini.test;
 
 using mini::MoveIterator;
@@ -124,10 +120,12 @@ typedef MoveIterator<PtrIterator<mini::int32 const*>> IntConstMoveIterator;
 template <typename T>
 [[no_inline]] constexpr mini::int32 testMoveAccess()
 {
+    TestCounter counter;
+
     T array[] = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
     };
 
     MoveIterator<PtrIterator<T*>> iter{PtrIterator<T*>(array)};
@@ -136,22 +134,18 @@ template <typename T>
     TEST_ENSURE(iter.base().address() == array);
 
     T first = *iter;
-    TEST_ENSURE(first == makeObject<T>(1));
+    TEST_ENSURE(first == makeObject<T>(1, &counter));
 
     T third = iter[2];
-    TEST_ENSURE(third == makeObject<T>(3));
+    TEST_ENSURE(third == makeObject<T>(3, &counter));
 
     T second(*(iter + 1));
-    TEST_ENSURE(second == makeObject<T>(2));
+    TEST_ENSURE(second == makeObject<T>(2, &counter));
 
     if constexpr (TestObjectT<T>) {
         TEST_ENSURE(array[0].resource() == nullptr);
         TEST_ENSURE(array[1].resource() == nullptr);
         TEST_ENSURE(array[2].resource() == nullptr);
-    }
-
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
     }
 
     return 0;
@@ -169,9 +163,11 @@ template <typename T>
 
 [[no_inline]] constexpr mini::int32 testConstMoveAccess()
 {
+    TestCounter counter;
+
     CopyableObject array[] = {
-        CopyableObject(1),
-        CopyableObject(2),
+        CopyableObject(1, &counter),
+        CopyableObject(2, &counter),
     };
 
     MoveIterator<PtrIterator<CopyableObject const*>> iter(PtrIterator<CopyableObject const*>(array + 0));
@@ -317,9 +313,9 @@ template <typename T>
     TEST_ENSURE(!(first >= second));
     TEST_ENSURE(cfirst < second);
 
-    TEST_ENSURE((first <=> second) == std::strong_ordering::less);
-    TEST_ENSURE((second <=> first) == std::strong_ordering::greater);
-    TEST_ENSURE((first <=> cfirst) == std::strong_ordering::equal);
+    TEST_ENSURE((first <=> second) < 0);
+    TEST_ENSURE((second <=> first) > 0);
+    TEST_ENSURE((first <=> cfirst) == 0);
 
     MoveIterator<ForwardIter<mini::int32>> forward(ForwardIter<mini::int32>(array, array + 3));
     MoveIterator<ForwardIter<mini::int32 const>> cforward(ForwardIter<mini::int32 const>(array, array + 3));
@@ -348,8 +344,8 @@ template <typename T>
     MoveIterator<ForwardIter<mini::int32>> forward(ForwardIter<mini::int32>(array, array + 3));
     MoveIterator<ForwardIter<mini::int32 const>> cforward = forward;
     TEST_ENSURE(cforward.address() == array);
-    TEST_ENSURE(cforward.validWith(MoveIterator<ForwardIter<mini::int32 const>>(
-        ForwardIter<mini::int32 const>(array + 3, array + 3))));
+    TEST_ENSURE(cforward.validWith(
+        MoveIterator<ForwardIter<mini::int32 const>>(ForwardIter<mini::int32 const>(array + 3, array + 3))));
 
     return 0;
 }
@@ -375,12 +371,39 @@ template <typename T>
     return 0;
 }
 
+[[no_inline]] constexpr mini::int32 testCheckedBounds()
+{
+    typedef mini::ArrayView<mini::int32> View;
+
+    mini::int32 array[] = {0, 1, 2, 3, 0};
+    View view(array + 1, 3);
+    MoveIterator<View::ConstIterator> iter(view.begin());
+
+    TEST_ENSURE(!iter.decrement());
+    TEST_ENSURE(iter.address() == array + 1);
+    TEST_ENSURE(!iter.advance(-1));
+    TEST_ENSURE(iter.address() == array + 1);
+
+    TEST_ENSURE(iter.advance(2));
+    TEST_ENSURE(iter.address() == array + 3);
+    TEST_ENSURE(!iter.increment());
+    TEST_ENSURE(iter.address() == array + 3);
+    TEST_ENSURE(!iter.advance(1));
+    TEST_ENSURE(iter.address() == array + 3);
+    TEST_ENSURE(!iter.advance(-3));
+    TEST_ENSURE(iter.address() == array + 3);
+
+    return 0;
+}
+
 [[no_inline]] constexpr mini::int32 testDereferenceWithoutMove()
 {
+    TestCounter counter;
+
     MoveOnlyObject array[] = {
-        MoveOnlyObject(1),
-        MoveOnlyObject(2),
-        MoveOnlyObject(3),
+        MoveOnlyObject(1, &counter),
+        MoveOnlyObject(2, &counter),
+        MoveOnlyObject(3, &counter),
     };
 
     MoveIterator<PtrIterator<MoveOnlyObject*>> iter{PtrIterator<MoveOnlyObject*>(array + 1)};
@@ -404,15 +427,17 @@ template <typename T>
 
 [[no_inline]] constexpr mini::int32 testForwardMove()
 {
+    TestCounter counter;
+
     MoveOnlyObject source[] = {
-        MoveOnlyObject(1),
-        MoveOnlyObject(2),
-        MoveOnlyObject(3),
+        MoveOnlyObject(1, &counter),
+        MoveOnlyObject(2, &counter),
+        MoveOnlyObject(3, &counter),
     };
     MoveOnlyObject dest[] = {
-        MoveOnlyObject(0),
-        MoveOnlyObject(0),
-        MoveOnlyObject(0),
+        MoveOnlyObject(0, &counter),
+        MoveOnlyObject(0, &counter),
+        MoveOnlyObject(0, &counter),
     };
 
     MoveIterator<ForwardIter<MoveOnlyObject>> iter(ForwardIter<MoveOnlyObject>(source, source + 3));
@@ -436,15 +461,17 @@ template <typename T>
 
 [[no_inline]] constexpr mini::int32 testReverseMove()
 {
+    TestCounter counter;
+
     MoveOnlyObject source[] = {
-        MoveOnlyObject(1),
-        MoveOnlyObject(2),
-        MoveOnlyObject(3),
+        MoveOnlyObject(1, &counter),
+        MoveOnlyObject(2, &counter),
+        MoveOnlyObject(3, &counter),
     };
     MoveOnlyObject dest[] = {
-        MoveOnlyObject(0),
-        MoveOnlyObject(0),
-        MoveOnlyObject(0),
+        MoveOnlyObject(0, &counter),
+        MoveOnlyObject(0, &counter),
+        MoveOnlyObject(0, &counter),
     };
 
     MoveIterator<PtrIterator<MoveOnlyObject*>> begin{PtrIterator<MoveOnlyObject*>(source)};
@@ -459,6 +486,7 @@ template <typename T>
     TEST_ENSURE(dest[1].value() == 2);
     TEST_ENSURE(dest[2].value() == 1);
     TEST_ENSURE(source[0].resource() == nullptr);
+    TEST_ENSURE(source[1].resource() == nullptr);
     TEST_ENSURE(source[2].resource() == nullptr);
 
     return 0;
@@ -480,12 +508,10 @@ int main()
     TEST_CONSTEXPR(testConversion);
 
     TEST_CONSTEXPR(testCheckedMove);
+    TEST_CONSTEXPR(testCheckedBounds);
     TEST_CONSTEXPR(testDereferenceWithoutMove);
     TEST_CONSTEXPR(testForwardMove);
     TEST_CONSTEXPR(testReverseMove);
-
-    TEST_ENSURE(aliveCount == 0);
-    TEST_ENSURE(violationCount == 0);
 
     return 0;
 }

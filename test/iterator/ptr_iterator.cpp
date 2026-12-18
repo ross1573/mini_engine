@@ -1,7 +1,3 @@
-#include <compare>
-
-#include "test_macro.h"
-
 import mini.test;
 
 using mini::PtrIterator;
@@ -15,35 +11,33 @@ struct Derived : Base { };
 template <typename T>
 [[no_inline]] constexpr mini::int32 testAccess()
 {
+    TestCounter counter;
+
     T array[] = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
-        makeObject<T>(4),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
+        makeObject<T>(4, &counter),
     };
 
     PtrIterator<T*> iter(array);
     TEST_ENSURE(iter.address() == array);
     TEST_ENSURE(iter.operator->() == array);
     TEST_ENSURE(&*iter == array);
-    TEST_ENSURE(*iter == makeObject<T>(1));
-    TEST_ENSURE(iter[0] == makeObject<T>(1));
-    TEST_ENSURE(iter[3] == makeObject<T>(4));
+    TEST_ENSURE(*iter == makeObject<T>(1, &counter));
+    TEST_ENSURE(iter[0] == makeObject<T>(1, &counter));
+    TEST_ENSURE(iter[3] == makeObject<T>(4, &counter));
     TEST_ENSURE(&iter[2] == array + 2);
 
     PtrIterator<T*> last(array + 3);
-    TEST_ENSURE(last[-3] == makeObject<T>(1));
+    TEST_ENSURE(last[-3] == makeObject<T>(1, &counter));
     TEST_ENSURE(&last[-1] == array + 2);
 
-    *iter = makeObject<T>(5);
-    TEST_ENSURE(array[0] == makeObject<T>(5));
+    *iter = makeObject<T>(5, &counter);
+    TEST_ENSURE(array[0] == makeObject<T>(5, &counter));
 
-    iter[1] = makeObject<T>(6);
-    TEST_ENSURE(array[1] == makeObject<T>(6));
-
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
-    }
+    iter[1] = makeObject<T>(6, &counter);
+    TEST_ENSURE(array[1] == makeObject<T>(6, &counter));
 
     return 0;
 }
@@ -155,9 +149,9 @@ template <typename T>
     TEST_ENSURE(second >= first);
     TEST_ENSURE(cfirst < second);
 
-    TEST_ENSURE((first <=> second) == std::strong_ordering::less);
-    TEST_ENSURE((second <=> first) == std::strong_ordering::greater);
-    TEST_ENSURE((first <=> cfirst) == std::strong_ordering::equal);
+    TEST_ENSURE((first <=> second) < 0);
+    TEST_ENSURE((second <=> first) > 0);
+    TEST_ENSURE((first <=> cfirst) == 0);
 
     return 0;
 }
@@ -228,8 +222,8 @@ template <typename T>
     TEST_ENSURE(second == cbase);
     TEST_ENSURE(base < second);
     TEST_ENSURE(cbase > first);
-    TEST_ENSURE((first <=> base) == std::strong_ordering::equal);
-    TEST_ENSURE((second <=> base) == std::strong_ordering::greater);
+    TEST_ENSURE((first <=> base) == 0);
+    TEST_ENSURE((second <=> base) > 0);
 
     return 0;
 }
@@ -249,9 +243,6 @@ int main()
 
     TEST_CONSTEXPR(testCheckedMove);
     TEST_CONSTEXPR(testDerivedCompare);
-
-    TEST_ENSURE(aliveCount == 0);
-    TEST_ENSURE(violationCount == 0);
 
     return 0;
 }

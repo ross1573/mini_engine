@@ -1,30 +1,24 @@
-#include <span>
-
-#include "test_macro.h"
-
 import mini.test;
 
 using mini::ArrayView;
 using mini::InitializerList;
 
 template <typename T>
-[[no_inline]] constexpr mini::int32 testArrayView(ArrayView<T> arr, std::span<T> span)
+[[no_inline]] constexpr mini::int32 testArrayView(ArrayView<T> arr,
+                                                  InitializerList<mini::int32> expected,
+                                                  TestCounter* counter)
 {
-    TEST_ENSURE(arr.size() == span.size());
-    TEST_ENSURE(arr.empty() == span.empty());
+    TEST_ENSURE(arr.size() == expected.size());
+    TEST_ENSURE(arr.empty() == (expected.size() == 0));
 
     if (!arr.empty()) {
-        TEST_ENSURE(arr.first() == span.front());
-        TEST_ENSURE(arr.last() == span.back());
+        TEST_ENSURE(arr.first() == makeObject<T>(*expected.begin(), counter));
+        TEST_ENSURE(arr.last() == makeObject<T>(*(expected.end() - 1), counter));
     }
 
     for (size_t i = 0; i < arr.size(); ++i) {
-        TEST_ENSURE(arr[i] == span[i]);
-        TEST_ENSURE(arr.at(i) == span[i]);
-    }
-
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
+        TEST_ENSURE(arr[i] == makeObject<T>(expected.begin()[i], counter));
+        TEST_ENSURE(arr.at(i) == makeObject<T>(expected.begin()[i], counter));
     }
 
     return 0;
@@ -43,17 +37,19 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testCArrayCtor()
 {
+    TestCounter counter;
+
     T array[4] = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
-        makeObject<T>(4),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
+        makeObject<T>(4, &counter),
     };
 
     ArrayView<T> view(array);
     TEST_ENSURE(view.size() == 4);
     TEST_ENSURE(view.data() == array);
-    TEST_ENSURE(testArrayView(view, std::span<T>(array)) == 0);
+    TEST_ENSURE(testArrayView(view, {1, 2, 3, 4}, &counter) == 0);
 
     return 0;
 }
@@ -61,11 +57,13 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testInitializerListCtor()
 {
+    TestCounter counter;
+
     InitializerList list = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
-        makeObject<T>(4),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
+        makeObject<T>(4, &counter),
     };
 
     ArrayView<T> view(list);
@@ -78,11 +76,13 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testPointerCtor()
 {
+    TestCounter counter;
+
     InitializerList list = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
-        makeObject<T>(4),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
+        makeObject<T>(4, &counter),
     };
 
     ArrayView<T> view(list.begin(), list.size());
@@ -101,16 +101,17 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testSubFront()
 {
+    TestCounter counter;
+
     T array[] = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
-        makeObject<T>(4),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
+        makeObject<T>(4, &counter),
     };
 
     ArrayView<T> view{array};
-    std::span<T> span{array};
-    TEST_ENSURE(testArrayView(view.subFront(3), span.subspan(0, 3)) == 0);
+    TEST_ENSURE(testArrayView(view.subFront(3), {1, 2, 3}, &counter) == 0);
 
     return 0;
 }
@@ -118,16 +119,17 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testSubBack()
 {
+    TestCounter counter;
+
     T array[] = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
-        makeObject<T>(4),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
+        makeObject<T>(4, &counter),
     };
 
     ArrayView<T> view{array};
-    std::span<T> span{array};
-    TEST_ENSURE(testArrayView(view.subBack(3), span.subspan(span.size() - 3, 3)) == 0);
+    TEST_ENSURE(testArrayView(view.subBack(3), {2, 3, 4}, &counter) == 0);
 
     return 0;
 }
@@ -135,17 +137,18 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testSubView()
 {
+    TestCounter counter;
+
     T array[] = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
-        makeObject<T>(4),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
+        makeObject<T>(4, &counter),
     };
 
     ArrayView<T> view{array};
-    std::span<T> span{array};
-    TEST_ENSURE(testArrayView(view.subView(1, 2), span.subspan(1, 2)) == 0);
-    TEST_ENSURE(testArrayView(view.subView(view.begin() + 1, view.begin() + 3), span.subspan(1, 2)) == 0);
+    TEST_ENSURE(testArrayView(view.subView(1, 2), {2, 3}, &counter) == 0);
+    TEST_ENSURE(testArrayView(view.subView(view.begin() + 1, view.begin() + 3), {2, 3}, &counter) == 0);
 
     return 0;
 }
@@ -153,20 +156,21 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testPopFront()
 {
+    TestCounter counter;
+
     T array[] = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
-        makeObject<T>(4),
-        makeObject<T>(5),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
+        makeObject<T>(4, &counter),
+        makeObject<T>(5, &counter),
     };
 
     ArrayView<T> view{array};
-    std::span<T> span{array};
 
     ArrayView<T> popped = view;
     popped.popFront();
-    TEST_ENSURE(testArrayView(popped, span.subspan(1, 4)) == 0);
+    TEST_ENSURE(testArrayView(popped, {2, 3, 4, 5}, &counter) == 0);
 
     return 0;
 }
@@ -174,20 +178,21 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testPopFrontCount()
 {
+    TestCounter counter;
+
     T array[] = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
-        makeObject<T>(4),
-        makeObject<T>(5),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
+        makeObject<T>(4, &counter),
+        makeObject<T>(5, &counter),
     };
 
     ArrayView<T> view{array};
-    std::span<T> span{array};
 
     ArrayView<T> popped = view;
     popped.popFront(3);
-    TEST_ENSURE(testArrayView(popped, span.subspan(3, 2)) == 0);
+    TEST_ENSURE(testArrayView(popped, {4, 5}, &counter) == 0);
 
     return 0;
 }
@@ -195,20 +200,21 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testPopBack()
 {
+    TestCounter counter;
+
     T array[] = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
-        makeObject<T>(4),
-        makeObject<T>(5),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
+        makeObject<T>(4, &counter),
+        makeObject<T>(5, &counter),
     };
 
     ArrayView<T> view{array};
-    std::span<T> span{array};
 
     ArrayView<T> popped = view;
     popped.popBack();
-    TEST_ENSURE(testArrayView(popped, span.subspan(0, 4)) == 0);
+    TEST_ENSURE(testArrayView(popped, {1, 2, 3, 4}, &counter) == 0);
 
     return 0;
 }
@@ -216,20 +222,21 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testPopBackCount()
 {
+    TestCounter counter;
+
     T array[] = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
-        makeObject<T>(4),
-        makeObject<T>(5),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
+        makeObject<T>(4, &counter),
+        makeObject<T>(5, &counter),
     };
 
     ArrayView<T> view{array};
-    std::span<T> span{array};
 
     ArrayView<T> popped = view;
     popped.popBack(3);
-    TEST_ENSURE(testArrayView(popped, span.subspan(0, 2)) == 0);
+    TEST_ENSURE(testArrayView(popped, {1, 2}, &counter) == 0);
 
     return 0;
 }
@@ -237,22 +244,18 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testAssignList()
 {
-    T array[] = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
-    };
+    TestCounter counter;
 
     InitializerList list = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
     };
 
     ArrayView<T> view;
     view = list;
     TEST_ENSURE(view.data() == list.begin());
-    TEST_ENSURE(testArrayView(view, std::span<T>(array)) == 0);
+    TEST_ENSURE(testArrayView(view, {1, 2, 3}, &counter) == 0);
 
     return 0;
 }
@@ -260,16 +263,18 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testAssignRawArray()
 {
+    TestCounter counter;
+
     T array[] = {
-        makeObject<T>(1),
-        makeObject<T>(2),
-        makeObject<T>(3),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
+        makeObject<T>(3, &counter),
     };
 
     ArrayView<T> view;
     view = array;
     TEST_ENSURE(view.data() == array);
-    TEST_ENSURE(testArrayView(view, std::span<T>(array)) == 0);
+    TEST_ENSURE(testArrayView(view, {1, 2, 3}, &counter) == 0);
 
     return 0;
 }
@@ -370,6 +375,25 @@ template <typename T>
     return 0;
 }
 
+[[no_inline]] constexpr mini::int32 testEqualDifferentType()
+{
+    mini::int32 narrow[] = {1, 2, 3, 4};
+    mini::int64 wide[] = {1, 2, 3, 4};
+    mini::int64 different[] = {1, 2, 3, 5};
+    ArrayView<mini::int32> narrowView = narrow;
+    ArrayView<mini::int64> wideView = wide;
+
+    TEST_ENSURE(narrowView == wideView);
+    TEST_ENSURE(wideView == narrowView);
+    TEST_ENSURE(narrowView != ArrayView<mini::int64>(different));
+    TEST_ENSURE(ArrayView<mini::int64>(different) != narrowView);
+    TEST_ENSURE(narrowView.subFront(3) == ArrayView<mini::int64>(different).subFront(3));
+    TEST_ENSURE(narrowView != wideView.subFront(3));
+    TEST_ENSURE(ArrayView<mini::int32>() == ArrayView<mini::int64>());
+
+    return 0;
+}
+
 [[no_inline]] constexpr mini::int32 testConvertToConst()
 {
     mini::int32 values[] = {1, 2, 3};
@@ -465,6 +489,39 @@ template <typename T>
     ArrayView<mini::int32> empty = sub.subView(sub.begin() + 1, sub.begin() + 1);
     TEST_ENSURE(empty.empty());
     TEST_ENSURE(empty.data() == array + 3);
+
+    return 0;
+}
+
+[[no_inline]] constexpr mini::int32 testSubViewAtEnd()
+{
+    mini::int32 array[] = {0, 1, 2, 3, 4, 5, 6, 7};
+    ArrayView<mini::int32> view = array;
+
+    ArrayView<mini::int32> indexed = view.subView(view.size(), 0);
+    TEST_ENSURE(indexed.empty());
+    TEST_ENSURE(indexed.data() == array + 8);
+
+    ArrayView<mini::int32> clamped = view.subView(view.size(), 4);
+    TEST_ENSURE(clamped.empty());
+    TEST_ENSURE(clamped.data() == array + 8);
+
+    ArrayView<mini::int32> ranged = view.subView(view.end(), view.end());
+    TEST_ENSURE(ranged.empty());
+    TEST_ENSURE(ranged.data() == array + 8);
+
+    ArrayView<mini::int32> whole = view.subView(view.begin(), view.end());
+    TEST_ENSURE(whole == view);
+    TEST_ENSURE(whole.data() == array);
+
+    ArrayView<mini::int32> sub = view.subView(2, 3);
+    TEST_ENSURE(sub.subView(sub.size(), 0).empty());
+    TEST_ENSURE(sub.subView(sub.size(), 0).data() == array + 5);
+    TEST_ENSURE(sub.subView(sub.end(), sub.end()).data() == array + 5);
+
+    ArrayView<mini::int32> empty;
+    TEST_ENSURE(empty.subView(0, 0).empty());
+    TEST_ENSURE(empty.subView(empty.begin(), empty.end()).empty());
 
     return 0;
 }
@@ -575,6 +632,44 @@ template <typename T>
     TEST_ENSURE(view.size() == 3);
     TEST_ENSURE(view.data() == array);
     TEST_ENSURE(view.first() == 4 && view.last() == 6);
+
+    return 0;
+}
+
+[[no_inline]] constexpr mini::int32 testBoolView()
+{
+    bool array[] = {true, false, true, true, false};
+    ArrayView<bool> view = array;
+    TEST_ENSURE(view.size() == 5);
+    TEST_ENSURE(view.data() == array);
+    TEST_ENSURE(view.first() && !view.last());
+    TEST_ENSURE(!view[1] && view.at(2));
+
+    ArrayView<bool> pointer(array + 1, 3);
+    TEST_ENSURE(pointer.size() == 3);
+    TEST_ENSURE(!pointer.first() && pointer.last());
+
+    ArrayView<bool> front = view.subFront(2);
+    TEST_ENSURE(front.size() == 2);
+    TEST_ENSURE(front.data() == array);
+    TEST_ENSURE(front.first() && !front.last());
+
+    ArrayView<bool> back = view.subBack(2);
+    TEST_ENSURE(back.size() == 2);
+    TEST_ENSURE(back.data() == array + 3);
+    TEST_ENSURE(back.first() && !back.last());
+
+    ArrayView<bool> sub = view.subView(1, 3);
+    TEST_ENSURE(sub == pointer);
+    TEST_ENSURE(sub.data() == array + 1);
+
+    ArrayView<bool> ranged = view.subView(view.begin() + 1, view.begin() + 4);
+    TEST_ENSURE(ranged == pointer);
+    TEST_ENSURE(ranged.data() == array + 1);
+
+    view.popFront();
+    view.popBack();
+    TEST_ENSURE(view == pointer);
 
     return 0;
 }
@@ -729,6 +824,7 @@ mini::int32 main()
 
     TEST_CONSTEXPR(testEqual);
     TEST_CONSTEXPR(testNotEqual);
+    TEST_CONSTEXPR(testEqualDifferentType);
 
     TEST_CONSTEXPR(testConvertToConst);
     TEST_CONSTEXPR(testConvertPointerConst);
@@ -737,6 +833,7 @@ mini::int32 main()
     TEST_CONSTEXPR(testSubBackBoundary);
     TEST_CONSTEXPR(testSubViewIndexBoundary);
     TEST_CONSTEXPR(testSubViewIteratorPosition);
+    TEST_CONSTEXPR(testSubViewAtEnd);
 
     TEST_CONSTEXPR(testPopBackOverflow);
     TEST_CONSTEXPR(testPopEmpty);
@@ -748,14 +845,12 @@ mini::int32 main()
 
     TEST_CONSTEXPR(testPointerCtorEmpty);
     TEST_CONSTEXPR(testConstArrayCtor);
+    TEST_CONSTEXPR(testBoolView);
     TEST_CONSTEXPR(testSingleElement);
     TEST_CONSTEXPR(testReassign);
 
     TEST_CONSTEXPR(testAliasing);
     TEST_CONSTEXPR(testEqualOverlapping);
-
-    TEST_ENSURE(aliveCount == 0);
-    TEST_ENSURE(violationCount == 0);
 
     return 0;
 }

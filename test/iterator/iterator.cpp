@@ -1,4 +1,4 @@
-#include "test_macro.h"
+#include <iterator>
 
 import mini.test;
 
@@ -120,7 +120,9 @@ public:
 
 [[no_inline]] constexpr mini::int32 testBeginEnd()
 {
-    Container<mini::int32> container{{1, 2, 3}};
+    Container<mini::int32> container{
+        {1, 2, 3}
+    };
     Container<mini::int32> const& constContainer = container;
 
     TEST_ENSURE(mini::begin(container).address() == container.m_data);
@@ -133,7 +135,9 @@ public:
     *mini::begin(container) = 10;
     TEST_ENSURE(container.m_data[0] == 10);
 
-    ConstContainer<mini::int32> constOnly{{4, 5}};
+    ConstContainer<mini::int32> constOnly{
+        {4, 5}
+    };
     TEST_ENSURE(mini::begin(constOnly).address() == constOnly.m_data);
     TEST_ENSURE(mini::end(constOnly).address() == constOnly.m_data + 2);
     TEST_ENSURE(mini::cbegin(constOnly).address() == constOnly.m_data);

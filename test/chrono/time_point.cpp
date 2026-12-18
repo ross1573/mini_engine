@@ -1,7 +1,3 @@
-#include <chrono>
-
-#include "test_macro.h"
-
 #define TEST_TIMEPOINT(x, y) TEST_ENSURE(timePointEqual(x, y) == true);
 
 import mini.test;
@@ -22,100 +18,91 @@ using mini::TimePoint;
 using mini::timePointCast;
 using mini::TimePointT;
 
-using StdClock = std::chrono::high_resolution_clock;
-
-template <typename T>
-using StdTimePoint = std::chrono::time_point<StdClock, T>;
-
 template <TimePointT T, typename U>
-constexpr bool timePointEqual(T const& x, U const& y)
+constexpr bool timePointEqual(T const& x, U const& count)
 {
-    if constexpr (TimePointT<U>) {
-        return x.sinceEpoch() == y.sinceEpoch();
-    } else {
-        return x.sinceEpoch().count() == y.time_since_epoch().count();
-    }
+    return x.sinceEpoch().count() == count;
 }
 
-template <TimePointT T, typename U>
+template <TimePointT T>
 constexpr int testCtor()
 {
     using DurationT = T::Duration;
-    using DurationU = U::duration;
 
-    TEST_TIMEPOINT(T(), U());
-    TEST_TIMEPOINT(T(DurationT(1)), U(DurationU(1)));
-    TEST_TIMEPOINT(T(DurationT(-1)), U(DurationU(-1)));
+    TEST_TIMEPOINT(T(), 0);
+    TEST_TIMEPOINT(T(DurationT(1)), 1);
+    TEST_TIMEPOINT(T(DurationT(-1)), -1);
 
     constexpr mini::int64 num = T::Period::num * 2;
+    constexpr mini::int64 denom = T::Period::denom;
     using TestDurationT = Duration<mini::int64, Ratio<num, 1>>;
-    using TestDurationU = std::chrono::duration<mini::int64, std::ratio<num, 1>>;
 
-    TEST_TIMEPOINT(T(TestDurationT(1)), U(TestDurationU(1)));
-    TEST_TIMEPOINT(T(TestDurationT(-3)), U(TestDurationU(-3)));
+    TEST_TIMEPOINT(T(TestDurationT(1)), 2 * denom);
+    TEST_TIMEPOINT(T(TestDurationT(-3)), -6 * denom);
 
     return 0;
 }
 
-template <TimePointT T, typename U>
+template <TimePointT T>
 constexpr int testLimits()
 {
-    TEST_TIMEPOINT(T::min(), U::min());
-    TEST_TIMEPOINT(T::max(), U::max());
+    if constexpr (sizeof(typename T::Value) == sizeof(mini::int64)) {
+        TEST_TIMEPOINT(T::min(), -9223372036854775807LL - 1);
+        TEST_TIMEPOINT(T::max(), 9223372036854775807LL);
+    } else {
+        TEST_TIMEPOINT(T::min(), -2147483647 - 1);
+        TEST_TIMEPOINT(T::max(), 2147483647);
+    }
 
     return 0;
 }
 
-template <TimePointT T, typename U>
+template <TimePointT T>
 constexpr int testAdd()
 {
     using DurationT = T::Duration;
-    using DurationU = U::duration;
 
     constexpr mini::int64 num = T::Period::num * 2;
+    constexpr mini::int64 denom = T::Period::denom;
     using TestDurationT = Duration<mini::int64, Ratio<num, 1>>;
-    using TestDurationU = std::chrono::duration<mini::int64, std::ratio<num, 1>>;
 
     auto t = T(DurationT(1));
-    auto u = U(DurationU(1));
 
-    TEST_TIMEPOINT(t + DurationT(3), u + DurationU(3));
-    TEST_TIMEPOINT(DurationT(3) + t, DurationU(3) + u);
-    TEST_TIMEPOINT(t + TestDurationT(1), u + TestDurationU(1));
+    TEST_TIMEPOINT(t + DurationT(3), 4);
+    TEST_TIMEPOINT(DurationT(3) + t, 4);
+    TEST_TIMEPOINT(t + TestDurationT(1), 1 + 2 * denom);
 
-    TEST_TIMEPOINT(t += DurationT(2), u += DurationU(2));
-    TEST_TIMEPOINT(t, u);
-    TEST_TIMEPOINT(t += TestDurationT(2), u += TestDurationU(2));
-    TEST_TIMEPOINT(t, u);
+    TEST_TIMEPOINT(t += DurationT(2), 3);
+    TEST_TIMEPOINT(t, 3);
+    TEST_TIMEPOINT(t += TestDurationT(2), 3 + 4 * denom);
+    TEST_TIMEPOINT(t, 3 + 4 * denom);
 
     return 0;
 }
 
-template <TimePointT T, typename U>
+template <TimePointT T>
 constexpr int testSubtract()
 {
     using DurationT = T::Duration;
-    using DurationU = U::duration;
 
     constexpr mini::int64 num = T::Period::num * 2;
+    constexpr mini::int64 denom = T::Period::denom;
     using TestDurationT = Duration<mini::int64, Ratio<num, 1>>;
-    using TestDurationU = std::chrono::duration<mini::int64, std::ratio<num, 1>>;
 
     auto t = T(DurationT(9));
-    auto u = U(DurationU(9));
 
-    TEST_TIMEPOINT(t - DurationT(3), u - DurationU(3));
-    TEST_TIMEPOINT(t - TestDurationT(1), u - TestDurationU(1));
+    TEST_TIMEPOINT(t - DurationT(3), 6);
+    TEST_TIMEPOINT(t - TestDurationT(1), 9 - 2 * denom);
 
-    TEST_TIMEPOINT(t -= DurationT(2), u -= DurationU(2));
-    TEST_TIMEPOINT(t, u);
-    TEST_TIMEPOINT(t -= TestDurationT(2), u -= TestDurationU(2));
-    TEST_TIMEPOINT(t, u);
+    TEST_TIMEPOINT(t -= DurationT(2), 7);
+    TEST_TIMEPOINT(t, 7);
+    TEST_TIMEPOINT(t -= TestDurationT(2), 7 - 4 * denom);
+    TEST_TIMEPOINT(t, 7 - 4 * denom);
 
     return 0;
 }
 
-template <TimePointT T, typename>
+template <TimePointT T>
 constexpr int testDifference()
 {
     using DurationT = T::Duration;
@@ -133,7 +120,7 @@ constexpr int testDifference()
     return 0;
 }
 
-template <TimePointT T, typename>
+template <TimePointT T>
 constexpr int testEqual()
 {
     using DurationT = T::Duration;
@@ -145,7 +132,7 @@ constexpr int testEqual()
     return 0;
 }
 
-template <TimePointT T, typename>
+template <TimePointT T>
 constexpr int testLess()
 {
     using DurationT = T::Duration;
@@ -158,29 +145,23 @@ constexpr int testLess()
     return 0;
 }
 
-template <TimePointT T, typename U>
+template <TimePointT T>
 constexpr int testFloatConvert()
 {
     using DurationT = T::Duration;
-    using DurationU = U::duration;
     using FloatDurationT = Duration<mini::float64, typename T::Period>;
-    using FloatDurationU = std::chrono::duration<mini::float64, typename U::period>;
     using FloatTimePointT = TimePoint<FloatDurationT>;
-    using FloatTimePointU = StdTimePoint<FloatDurationU>;
 
     auto t = T(DurationT(1));
-    auto u = U(DurationU(1));
 
     auto ttp = FloatTimePointT(durationCast<FloatDurationT>(t.sinceEpoch()));
-    auto utp = FloatTimePointU(std::chrono::duration_cast<FloatDurationU>(u.time_since_epoch()));
 
-    TEST_TIMEPOINT(ttp, utp);
+    TEST_TIMEPOINT(ttp, 1.0);
     TEST_ENSURE(ttp == t);
 
     ttp += FloatDurationT(1.6);
-    utp += FloatDurationU(1.6);
 
-    TEST_TIMEPOINT(ttp, utp);
+    TEST_TIMEPOINT(ttp, 0x1.4cccccccccccdp+1);
 
     if constexpr (!MSVC) {
         TEST_ENSURE((ttp > t));
@@ -190,94 +171,74 @@ constexpr int testFloatConvert()
     return 0;
 }
 
-template <TimePointT T, typename U>
+template <TimePointT T>
 constexpr int testTimePointCast()
 {
     using DurationT = T::Duration;
-    using DurationU = U::duration;
     using FloatDurationT = Duration<mini::float64, typename T::Period>;
-    using FloatDurationU = std::chrono::duration<mini::float64, typename U::period>;
     using FloatTimePointT = TimePoint<FloatDurationT>;
-    using FloatTimePointU = StdTimePoint<FloatDurationU>;
 
     auto ttp = FloatTimePointT(FloatDurationT(2.6));
-    auto utp = FloatTimePointU(FloatDurationU(2.6));
 
-    TEST_TIMEPOINT(timePointCast<DurationT>(ttp), std::chrono::time_point_cast<DurationU>(utp));
+    TEST_TIMEPOINT(timePointCast<DurationT>(ttp), 2);
 
     ttp = FloatTimePointT(FloatDurationT(-1.4));
-    utp = FloatTimePointU(FloatDurationU(-1.4));
 
-    TEST_TIMEPOINT(timePointCast<DurationT>(ttp), std::chrono::time_point_cast<DurationU>(utp));
+    TEST_TIMEPOINT(timePointCast<DurationT>(ttp), -1);
 
     return 0;
 }
 
-template <TimePointT T, typename U>
+template <TimePointT T>
 constexpr int testFloor()
 {
     using DurationT = T::Duration;
-    using DurationU = U::duration;
     using FloatDurationT = Duration<mini::float64, typename T::Period>;
-    using FloatDurationU = std::chrono::duration<mini::float64, typename U::period>;
     using FloatTimePointT = TimePoint<FloatDurationT>;
-    using FloatTimePointU = StdTimePoint<FloatDurationU>;
 
     auto ttp = FloatTimePointT(FloatDurationT(2.6));
-    auto utp = FloatTimePointU(FloatDurationU(2.6));
 
-    TEST_TIMEPOINT(floor<DurationT>(ttp), std::chrono::floor<DurationU>(utp));
+    TEST_TIMEPOINT(floor<DurationT>(ttp), 2);
 
     ttp = FloatTimePointT(FloatDurationT(-1.4));
-    utp = FloatTimePointU(FloatDurationU(-1.4));
 
-    TEST_TIMEPOINT(floor<DurationT>(ttp), std::chrono::floor<DurationU>(utp));
+    TEST_TIMEPOINT(floor<DurationT>(ttp), -2);
 
     return 0;
 }
 
-template <TimePointT T, typename U>
+template <TimePointT T>
 constexpr int testCeil()
 {
     using DurationT = T::Duration;
-    using DurationU = U::duration;
     using FloatDurationT = Duration<mini::float64, typename T::Period>;
-    using FloatDurationU = std::chrono::duration<mini::float64, typename U::period>;
     using FloatTimePointT = TimePoint<FloatDurationT>;
-    using FloatTimePointU = StdTimePoint<FloatDurationU>;
 
     auto ttp = FloatTimePointT(FloatDurationT(2.6));
-    auto utp = FloatTimePointU(FloatDurationU(2.6));
 
-    TEST_TIMEPOINT(ceil<DurationT>(ttp), std::chrono::ceil<DurationU>(utp));
+    TEST_TIMEPOINT(ceil<DurationT>(ttp), 3);
 
     ttp = FloatTimePointT(FloatDurationT(-1.4));
-    utp = FloatTimePointU(FloatDurationU(-1.4));
 
-    TEST_TIMEPOINT(ceil<DurationT>(ttp), std::chrono::ceil<DurationU>(utp));
+    TEST_TIMEPOINT(ceil<DurationT>(ttp), -1);
 
     return 0;
 }
 
-template <TimePointT T, typename U>
+template <TimePointT T>
 constexpr int testRound()
 {
     using DurationT = T::Duration;
-    using DurationU = U::duration;
     using FloatDurationT = Duration<mini::float64, typename T::Period>;
-    using FloatDurationU = std::chrono::duration<mini::float64, typename U::period>;
     using FloatTimePointT = TimePoint<FloatDurationT>;
-    using FloatTimePointU = StdTimePoint<FloatDurationU>;
 
     auto ttp = FloatTimePointT(FloatDurationT(2.6));
-    auto utp = FloatTimePointU(FloatDurationU(2.6));
 
-    TEST_TIMEPOINT(round<DurationT>(ttp), std::chrono::round<DurationU>(utp));
+    TEST_TIMEPOINT(round<DurationT>(ttp), 3);
 
     ttp = FloatTimePointT(FloatDurationT(-1.4));
-    utp = FloatTimePointU(FloatDurationU(-1.4));
 
-    TEST_TIMEPOINT(round<DurationT>(ttp), std::chrono::round<DurationU>(utp));
+    TEST_TIMEPOINT(round<DurationT>(ttp), -1);
 
     return 0;
 }
@@ -365,11 +326,11 @@ constexpr int testFloatMixed()
     TimePoint<FloatSeconds> floatSeconds(FloatSeconds(1.5));
     TimePoint<Milliseconds> milliseconds(Milliseconds(500));
 
-    TEST_ENSURE((floatSeconds - milliseconds).count() == 1.0);
-    TEST_ENSURE((milliseconds - floatSeconds).count() == -1.0);
-    TEST_ENSURE((floatSeconds + Milliseconds(250)).sinceEpoch().count() == 1.75);
-    TEST_ENSURE((Milliseconds(250) + floatSeconds).sinceEpoch().count() == 1.75);
-    TEST_ENSURE((floatSeconds - Milliseconds(250)).sinceEpoch().count() == 1.25);
+    TEST_ENSURE((floatSeconds - milliseconds).count() == 1000.0);
+    TEST_ENSURE((milliseconds - floatSeconds).count() == -1000.0);
+    TEST_ENSURE((floatSeconds + Milliseconds(250)).sinceEpoch().count() == 1750.0);
+    TEST_ENSURE((Milliseconds(250) + floatSeconds).sinceEpoch().count() == 1750.0);
+    TEST_ENSURE((floatSeconds - Milliseconds(250)).sinceEpoch().count() == 1250.0);
 
     TEST_ENSURE(milliseconds < floatSeconds);
     TEST_ENSURE(TimePoint<FloatSeconds>(FloatSeconds(0.5)) == milliseconds);
@@ -393,101 +354,101 @@ constexpr int testComparison()
 
 int main()
 {
-    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Nanoseconds>, StdTimePoint<std::chrono::nanoseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Microseconds>, StdTimePoint<std::chrono::microseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Milliseconds>, StdTimePoint<std::chrono::milliseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Seconds>, StdTimePoint<std::chrono::seconds>);
-    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Minutes>, StdTimePoint<std::chrono::minutes>);
-    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Hours>, StdTimePoint<std::chrono::hours>);
-    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Days>, StdTimePoint<std::chrono::days>);
+    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Nanoseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Microseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Milliseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Seconds>);
+    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Minutes>);
+    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Hours>);
+    TEST_CONSTEXPR_TEMPLATE(testCtor, TimePoint<Days>);
 
-    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Nanoseconds>, StdTimePoint<std::chrono::nanoseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Microseconds>, StdTimePoint<std::chrono::microseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Milliseconds>, StdTimePoint<std::chrono::milliseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Seconds>, StdTimePoint<std::chrono::seconds>);
-    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Minutes>, StdTimePoint<std::chrono::minutes>);
-    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Hours>, StdTimePoint<std::chrono::hours>);
-    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Days>, StdTimePoint<std::chrono::days>);
+    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Nanoseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Microseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Milliseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Seconds>);
+    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Minutes>);
+    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Hours>);
+    TEST_CONSTEXPR_TEMPLATE(testLimits, TimePoint<Days>);
 
-    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Nanoseconds>, StdTimePoint<std::chrono::nanoseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Microseconds>, StdTimePoint<std::chrono::microseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Milliseconds>, StdTimePoint<std::chrono::milliseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Seconds>, StdTimePoint<std::chrono::seconds>);
-    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Minutes>, StdTimePoint<std::chrono::minutes>);
-    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Hours>, StdTimePoint<std::chrono::hours>);
-    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Days>, StdTimePoint<std::chrono::days>);
+    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Nanoseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Microseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Milliseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Seconds>);
+    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Minutes>);
+    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Hours>);
+    TEST_CONSTEXPR_TEMPLATE(testAdd, TimePoint<Days>);
 
-    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Nanoseconds>, StdTimePoint<std::chrono::nanoseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Microseconds>, StdTimePoint<std::chrono::microseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Milliseconds>, StdTimePoint<std::chrono::milliseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Seconds>, StdTimePoint<std::chrono::seconds>);
-    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Minutes>, StdTimePoint<std::chrono::minutes>);
-    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Hours>, StdTimePoint<std::chrono::hours>);
-    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Days>, StdTimePoint<std::chrono::days>);
+    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Nanoseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Microseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Milliseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Seconds>);
+    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Minutes>);
+    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Hours>);
+    TEST_CONSTEXPR_TEMPLATE(testSubtract, TimePoint<Days>);
 
-    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Nanoseconds>, StdTimePoint<std::chrono::nanoseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Microseconds>, StdTimePoint<std::chrono::microseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Milliseconds>, StdTimePoint<std::chrono::milliseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Seconds>, StdTimePoint<std::chrono::seconds>);
-    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Minutes>, StdTimePoint<std::chrono::minutes>);
-    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Hours>, StdTimePoint<std::chrono::hours>);
-    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Days>, StdTimePoint<std::chrono::days>);
+    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Nanoseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Microseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Milliseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Seconds>);
+    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Minutes>);
+    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Hours>);
+    TEST_CONSTEXPR_TEMPLATE(testDifference, TimePoint<Days>);
 
-    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Nanoseconds>, StdTimePoint<std::chrono::nanoseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Microseconds>, StdTimePoint<std::chrono::microseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Milliseconds>, StdTimePoint<std::chrono::milliseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Seconds>, StdTimePoint<std::chrono::seconds>);
-    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Minutes>, StdTimePoint<std::chrono::minutes>);
-    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Hours>, StdTimePoint<std::chrono::hours>);
-    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Days>, StdTimePoint<std::chrono::days>);
+    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Nanoseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Microseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Milliseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Seconds>);
+    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Minutes>);
+    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Hours>);
+    TEST_CONSTEXPR_TEMPLATE(testEqual, TimePoint<Days>);
 
-    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Nanoseconds>, StdTimePoint<std::chrono::nanoseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Microseconds>, StdTimePoint<std::chrono::microseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Milliseconds>, StdTimePoint<std::chrono::milliseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Seconds>, StdTimePoint<std::chrono::seconds>);
-    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Minutes>, StdTimePoint<std::chrono::minutes>);
-    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Hours>, StdTimePoint<std::chrono::hours>);
-    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Days>, StdTimePoint<std::chrono::days>);
+    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Nanoseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Microseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Milliseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Seconds>);
+    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Minutes>);
+    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Hours>);
+    TEST_CONSTEXPR_TEMPLATE(testLess, TimePoint<Days>);
 
-    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Nanoseconds>, StdTimePoint<std::chrono::nanoseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Microseconds>, StdTimePoint<std::chrono::microseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Milliseconds>, StdTimePoint<std::chrono::milliseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Seconds>, StdTimePoint<std::chrono::seconds>);
-    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Minutes>, StdTimePoint<std::chrono::minutes>);
-    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Hours>, StdTimePoint<std::chrono::hours>);
-    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Days>, StdTimePoint<std::chrono::days>);
+    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Nanoseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Microseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Milliseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Seconds>);
+    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Minutes>);
+    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Hours>);
+    TEST_CONSTEXPR_TEMPLATE(testFloatConvert, TimePoint<Days>);
 
-    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Nanoseconds>, StdTimePoint<std::chrono::nanoseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Microseconds>, StdTimePoint<std::chrono::microseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Milliseconds>, StdTimePoint<std::chrono::milliseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Seconds>, StdTimePoint<std::chrono::seconds>);
-    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Minutes>, StdTimePoint<std::chrono::minutes>);
-    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Hours>, StdTimePoint<std::chrono::hours>);
-    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Days>, StdTimePoint<std::chrono::days>);
+    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Nanoseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Microseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Milliseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Seconds>);
+    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Minutes>);
+    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Hours>);
+    TEST_CONSTEXPR_TEMPLATE(testTimePointCast, TimePoint<Days>);
 
-    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Nanoseconds>, StdTimePoint<std::chrono::nanoseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Microseconds>, StdTimePoint<std::chrono::microseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Milliseconds>, StdTimePoint<std::chrono::milliseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Seconds>, StdTimePoint<std::chrono::seconds>);
-    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Minutes>, StdTimePoint<std::chrono::minutes>);
-    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Hours>, StdTimePoint<std::chrono::hours>);
-    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Days>, StdTimePoint<std::chrono::days>);
+    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Nanoseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Microseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Milliseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Seconds>);
+    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Minutes>);
+    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Hours>);
+    TEST_CONSTEXPR_TEMPLATE(testFloor, TimePoint<Days>);
 
-    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Nanoseconds>, StdTimePoint<std::chrono::nanoseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Microseconds>, StdTimePoint<std::chrono::microseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Milliseconds>, StdTimePoint<std::chrono::milliseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Seconds>, StdTimePoint<std::chrono::seconds>);
-    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Minutes>, StdTimePoint<std::chrono::minutes>);
-    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Hours>, StdTimePoint<std::chrono::hours>);
-    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Days>, StdTimePoint<std::chrono::days>);
+    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Nanoseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Microseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Milliseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Seconds>);
+    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Minutes>);
+    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Hours>);
+    TEST_CONSTEXPR_TEMPLATE(testCeil, TimePoint<Days>);
 
-    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Nanoseconds>, StdTimePoint<std::chrono::nanoseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Microseconds>, StdTimePoint<std::chrono::microseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Milliseconds>, StdTimePoint<std::chrono::milliseconds>);
-    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Seconds>, StdTimePoint<std::chrono::seconds>);
-    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Minutes>, StdTimePoint<std::chrono::minutes>);
-    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Hours>, StdTimePoint<std::chrono::hours>);
-    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Days>, StdTimePoint<std::chrono::days>);
+    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Nanoseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Microseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Milliseconds>);
+    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Seconds>);
+    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Minutes>);
+    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Hours>);
+    TEST_CONSTEXPR_TEMPLATE(testRound, TimePoint<Days>);
 
     TEST_CONSTEXPR(testConvert);
     TEST_CONSTEXPR(testLargeConvert);

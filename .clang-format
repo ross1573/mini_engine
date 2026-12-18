@@ -27,12 +27,12 @@ IfMacros:
   - ASSERT_EXPR
   - ENSURE_EXPR
   - ENSURE
-  - TEST_ENSURE_EXPR
 Macros:
   - ASSERT(x)=(x)
   - ASSERT(x, y)=(x)
   - VERIFY(x)=(x)
   - VERIFY(x, y)=(x)
+  - TEST_ENSURE(x)=(x)
 AttributeMacros:
   - force_inline
   - no_inline

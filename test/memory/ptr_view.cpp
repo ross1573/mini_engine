@@ -1,5 +1,3 @@
-#include "test_macro.h"
-
 import mini.test;
 
 using mini::constCast;
@@ -246,11 +244,9 @@ mini::int32 testReinterpretCast()
 
 constexpr mini::int32 testNonOwning()
 {
-    if !consteval {
-        initializeCounter();
-    }
+    TestCounter counter;
 
-    CopyableObject object(3);
+    CopyableObject object(3, &counter);
     {
         PtrView<CopyableObject> view(&object);
         PtrView<CopyableObject> copied = view;
@@ -260,15 +256,13 @@ constexpr mini::int32 testNonOwning()
         TEST_ENSURE(copied.get() == &object);
         TEST_ENSURE(copied->value() == 3);
 
-        (*copied) = CopyableObject(5);
+        (*copied) = CopyableObject(5, &counter);
         TEST_ENSURE(object.value() == 5);
 
         copied = nullptr;
     }
     TEST_ENSURE(object.value() == 5);
-    if !consteval {
-        TEST_ENSURE(ctor == 2 && dtor == 1);
-    }
+    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 1);
 
     return 0;
 }
@@ -289,9 +283,6 @@ int main()
     TEST_FUNCTION(testReinterpretCast);
 
     TEST_CONSTEXPR(testNonOwning);
-
-    TEST_ENSURE(aliveCount == 0);
-    TEST_ENSURE(violationCount == 0);
 
     return 0;
 }

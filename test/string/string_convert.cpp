@@ -1,5 +1,3 @@
-#include "test_macro.h"
-
 import mini.test;
 import convert_utf;
 
@@ -273,7 +271,8 @@ constexpr mini::int32 testPlaneBoundaryEncoding()
     TEST_ENSURE(str8[2] == mini::char8(0x80));
     TEST_ENSURE(str8[3] == mini::char8(0x80));
 
-    BasicString<mini::char8> fromUtf16 = mini::convert<mini::char8>(BasicStringView<mini::char16>(PlaneBoundary::str16));
+    BasicString<mini::char8> fromUtf16 =
+        mini::convert<mini::char8>(BasicStringView<mini::char16>(PlaneBoundary::str16));
     TEST_ENSURE(fromUtf16.size() == 9);
     TEST_ENSURE(fromUtf16 == PlaneBoundary::str8);
 

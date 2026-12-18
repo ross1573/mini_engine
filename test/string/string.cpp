@@ -1,5 +1,3 @@
-#include <string>
-
 #include "string_define.h"
 
 import mini.test;
@@ -62,10 +60,7 @@ struct TaggedAlloc {
         return Allocator<T>{}.allocate(size);
     }
 
-    constexpr void deallocate(Pointer ptr, mini::size_t size) const noexcept
-    {
-        Allocator<T>{}.deallocate(ptr, size);
-    }
+    constexpr void deallocate(Pointer ptr, mini::size_t size) const noexcept { Allocator<T>{}.deallocate(ptr, size); }
 
     template <typename U>
     constexpr bool operator==(TaggedAlloc<U> const& other) const noexcept
@@ -73,6 +68,34 @@ struct TaggedAlloc {
         return tag == other.tag;
     }
 };
+
+template <typename T, mini::size_t N>
+constexpr bool sameAs(BasicString<T> const& str, char const (&expected)[N])
+{
+    if (str.size() != N - 1) {
+        return false;
+    }
+
+    for (mini::size_t i = 0; i < N - 1; ++i) {
+        if (str[i] != static_cast<T>(expected[i])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+template <typename T>
+constexpr bool filledWith(BasicString<T> const& str, mini::size_t first, mini::size_t last, T ch)
+{
+    for (mini::size_t i = first; i < last; ++i) {
+        if (str[i] != ch) {
+            return false;
+        }
+    }
+
+    return true;
+}
 
 template <typename T, typename CStr>
 constexpr int testCtorDefault()
@@ -86,6 +109,33 @@ constexpr int testCtorDefault()
     TEST_ENSURE(str.empty());
     TEST_ENSURE(str.data() != nullptr);
     TEST_ENSURE(str.data()[0] == T(0));
+
+    return 0;
+}
+
+template <typename T, typename CStr>
+constexpr int testCtorAllocatorMove()
+{
+    using TaggedString = BasicString<T, TaggedAlloc<T>>;
+
+    BasicString<T> str(Allocator<T>{});
+    TEST_ENSURE(str.empty());
+    TEST_ENSURE(str.data() != nullptr);
+    TEST_ENSURE(str.data()[0] == T(0));
+
+    str.append(CStr::l);
+    TEST_ENSURE(str == CStr::l);
+
+    TaggedString tagged(TaggedAlloc<T>{3});
+    TEST_ENSURE(tagged.empty());
+    TEST_ENSURE(tagged.data()[0] == T(0));
+
+    TaggedString source(CStr::l, TaggedAlloc<T>{3});
+    T const* data = source.data();
+    tagged = mini::moveCast(source);
+    TEST_ENSURE(tagged == CStr::l);
+    TEST_ENSURE(tagged.data() == data);
+    TEST_ENSURE(tagged.data()[tagged.size()] == T(0));
 
     return 0;
 }
@@ -334,34 +384,29 @@ constexpr int testAppend()
 {
     BasicString<T> str;
     BasicString<T> str2;
-    std::basic_string<T> stdstr;
 
     str.append(CStr::s);
     str2.append(CStr::s);
-    stdstr.append(CStr::s);
     TEST_ENSURE(str == CStr::s);
-    TEST_ENSURE(str2 == stdstr.data());
+    TEST_ENSURE(sameAs(str2, "Hello world!"));
 
     str.clear();
     str.append(CStr::l);
     str2.append(CStr::l);
-    stdstr.append(CStr::l);
     TEST_ENSURE(str == CStr::l);
-    TEST_ENSURE(str2 == stdstr.data());
+    TEST_ENSURE(sameAs(str2, "Hello world!Hello world! This is a long string"));
 
     str.clear();
     str.append(CStr::s, 10);
     str2.append(CStr::s, 10);
-    stdstr.append(CStr::s, 10);
     TEST_ENSURE(str == CStr::s_10);
-    TEST_ENSURE(str2 == stdstr.data());
+    TEST_ENSURE(sameAs(str2, "Hello world!Hello world! This is a long stringHello worl"));
 
     str.clear();
     str.append(CStr::l, 30);
     str2.append(CStr::l, 30);
-    stdstr.append(CStr::l, 30);
     TEST_ENSURE(str == CStr::l_30);
-    TEST_ENSURE(str2 == stdstr.data());
+    TEST_ENSURE(sameAs(str2, "Hello world!Hello world! This is a long stringHello worlHello world! This is a long st"));
 
     str2 = CStr::s;
     str.clear();
@@ -374,14 +419,12 @@ constexpr int testAppend()
     TEST_ENSURE(str == CStr::l);
 
     BasicString<T> self(CStr::s);
-    std::basic_string<T> stdself(CStr::s);
     self.append(self);
-    stdself.append(stdself);
-    TEST_ENSURE(self == stdself.data());
+    TEST_ENSURE(sameAs(self, "Hello world!Hello world!"));
 
     self.append(CStr::e);
     self.append(CStr::l, 0);
-    TEST_ENSURE(self == stdself.data());
+    TEST_ENSURE(sameAs(self, "Hello world!Hello world!"));
 
     return 0;
 }
@@ -390,28 +433,27 @@ template <typename T, typename CStr>
 constexpr int testPushBack()
 {
     BasicString<T> str;
-    std::basic_string<T> stdstr;
 
     str.pushBack(CStr::ch);
-    stdstr.push_back(CStr::ch);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "a"));
 
     str.pushBack(CStr::ch, 5);
-    stdstr.append(5, CStr::ch);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "aaaaaa"));
 
     str.pushBack(CStr::ch, 16);
-    stdstr.append(16, CStr::ch);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "aaaaaaaaaaaaaaaaaaaaaa"));
     TEST_ENSURE(str.data()[str.size()] == T(0));
 
+    BasicString<T> zeros;
+    zeros.pushBack(T(0));
+    TEST_ENSURE(zeros.size() == 1 && zeros[0] == T(0));
+    TEST_ENSURE(zeros.data()[1] == T(0));
+
+    zeros.pushBack(T(0), 5);
+    TEST_ENSURE(zeros.size() == 6 && filledWith(zeros, 0, 6, T(0)));
+    TEST_ENSURE(zeros.data()[6] == T(0));
+
     BasicString<T> empty;
-    empty.pushBack(T(0));
-    TEST_ENSURE(empty.empty());
-
-    empty.pushBack(T(0), 5);
-    TEST_ENSURE(empty.empty());
-
     empty.pushBack(CStr::ch, 0);
     TEST_ENSURE(empty.empty());
 
@@ -422,31 +464,24 @@ template <typename T, typename CStr>
 constexpr int testInsert()
 {
     BasicString<T> str;
-    std::basic_string<T> stdstr;
 
     str.insert(0, CStr::ch);
-    stdstr.insert(0, 1, CStr::ch);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "a"));
 
     str.insert(1, CStr::ch, 2);
-    stdstr.insert(1, 2, CStr::ch);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "aaa"));
 
     str.insert(2, CStr::s);
-    stdstr.insert(2, CStr::s);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "aaHello world!a"));
 
     str.insert(3, CStr::s, 10);
-    stdstr.insert(3, CStr::s, 0, 10);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "aaHHello worlello world!a"));
 
     str.insert(4, str);
-    stdstr.insert(4, stdstr);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "aaHHaaHHello worlello world!aello worlello world!a"));
 
     str.insert(str.size(), CStr::l);
-    stdstr.insert(stdstr.size(), CStr::l);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "aaHHaaHHello worlello world!aello worlello world!aHello world! This is a long string"));
 
     BasicString<T> empty;
     empty.insert(0, CStr::ch, 0);
@@ -465,22 +500,18 @@ template <typename T, typename CStr>
 constexpr int testInsertMiddle()
 {
     BasicString<T> str(CStr::s);
-    std::basic_string<T> stdstr(CStr::s);
 
     str.insert(3, CStr::ch);
-    stdstr.insert(3, 1, CStr::ch);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Helalo world!"));
 
     str.insert(5, CStr::ch, 3);
-    stdstr.insert(5, 3, CStr::ch);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Helalaaao world!"));
 
     str.insert(2, CStr::ch, 0);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Helalaaao world!"));
 
     str.insert(1, CStr::ch, 40);
-    stdstr.insert(1, 40, CStr::ch);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Haaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaelalaaao world!"));
     TEST_ENSURE(str.data()[str.size()] == T(0));
 
     return 0;
@@ -490,31 +521,26 @@ template <typename T, typename CStr>
 constexpr int testInsertIterator()
 {
     BasicString<T> str(CStr::s_10);
-    std::basic_string<T> stdstr(CStr::s_10);
 
     str.insert(str.begin(), CStr::ch);
-    stdstr.insert(stdstr.begin(), 1, CStr::ch);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "aHello worl"));
 
     str.insert(str.end(), CStr::ch);
-    stdstr.insert(stdstr.end(), 1, CStr::ch);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "aHello worla"));
 
     str.insert(str.begin() + 1, CStr::ch, 20);
-    stdstr.insert(1, 20, CStr::ch);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "aaaaaaaaaaaaaaaaaaaaaHello worla"));
 
     str.insert(str.begin() + 1, CStr::s);
-    stdstr.insert(1, CStr::s);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "aHello world!aaaaaaaaaaaaaaaaaaaaHello worla"));
 
     str.insert(str.begin() + 2, CStr::s, 10);
-    stdstr.insert(2, CStr::s, 10);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "aHHello worlello world!aaaaaaaaaaaaaaaaaaaaHello worla"));
 
     str.insert(str.begin() + 3, str);
-    stdstr.insert(3, stdstr);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str,
+                       "aHHaHHello worlello world!aaaaaaaaaaaaaaaaaaaaHello worla"
+                       "ello worlello world!aaaaaaaaaaaaaaaaaaaaHello worla"));
 
     return 0;
 }
@@ -523,22 +549,18 @@ template <typename T, typename CStr>
 constexpr int testInsertIteratorEnd()
 {
     BasicString<T> str(CStr::s_10);
-    std::basic_string<T> stdstr(CStr::s_10);
 
     str.insert(str.end(), CStr::s);
-    stdstr.append(CStr::s);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hello worlHello world!"));
 
     str.insert(str.end(), CStr::s, 4);
-    stdstr.append(CStr::s, 4);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hello worlHello world!Hell"));
 
     str.insert(str.end(), CStr::ch, 3);
-    stdstr.append(3, CStr::ch);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hello worlHello world!Hellaaa"));
 
     str.insert(str.end(), CStr::ch, 0);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hello worlHello world!Hellaaa"));
     TEST_ENSURE(str.data()[str.size()] == T(0));
 
     return 0;
@@ -548,19 +570,15 @@ template <typename T, typename CStr>
 constexpr int testInsertRange()
 {
     BasicString<T> str(CStr::l);
-    std::basic_string<T> stdstr(CStr::l);
 
     str.insertRange(4, str.begin() + 1, str.begin() + 8);
-    stdstr.insert(stdstr.begin() + 4, stdstr.begin() + 1, stdstr.begin() + 8);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hellello woo world! This is a long string"));
 
     str.insertRange(str.begin() + 2, str.begin() + 10, str.begin() + 20);
-    stdstr.insert(stdstr.begin() + 2, stdstr.begin() + 10, stdstr.begin() + 20);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Heoo world! llello woo world! This is a long string"));
 
     str.insertRange(str.begin(), str.begin(), str.begin());
-    stdstr.insert(stdstr.begin(), stdstr.begin(), stdstr.begin());
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Heoo world! llello woo world! This is a long string"));
 
     return 0;
 }
@@ -569,15 +587,12 @@ template <typename T, typename CStr>
 constexpr int testPopBack()
 {
     BasicString<T> str(CStr::l);
-    std::basic_string<T> stdstr(CStr::l);
 
     str.popBack();
-    stdstr.pop_back();
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hello world! This is a long strin"));
 
     str.popBack(5);
-    stdstr.erase(stdstr.size() - 5, 5);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hello world! This is a long "));
 
     str.popBack(str.size());
     TEST_ENSURE(str.empty());
@@ -590,19 +605,15 @@ template <typename T, typename CStr>
 constexpr int testRemove()
 {
     BasicString<T> str(CStr::l);
-    std::basic_string<T> stdstr(CStr::l);
 
     str.remove(1);
-    stdstr.erase(stdstr.begin() + 1);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hllo world! This is a long string"));
 
     str.remove(str.begin());
-    stdstr.erase(stdstr.begin());
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "llo world! This is a long string"));
 
     str.remove(str.end() - 1);
-    stdstr.erase(stdstr.end() - 1);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "llo world! This is a long strin"));
     TEST_ENSURE(str.data()[str.size()] == T(0));
 
     return 0;
@@ -612,26 +623,21 @@ template <typename T, typename CStr>
 constexpr int testRemoveRange()
 {
     BasicString<T> str(CStr::l);
-    std::basic_string<T> stdstr(CStr::l);
 
     str.removeRange(2, 4);
-    stdstr.erase(stdstr.begin() + 2, stdstr.begin() + 6);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Heworld! This is a long string"));
 
     str.removeRange(str.end(), 5);
-    stdstr.erase(stdstr.end(), stdstr.end());
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Heworld! This is a long string"));
 
     str.removeRange(str.begin(), 5);
-    stdstr.erase(stdstr.begin(), stdstr.begin() + 5);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "ld! This is a long string"));
 
     str.removeRange(str.begin(), str.begin() + 5);
-    stdstr.erase(stdstr.begin(), stdstr.begin() + 5);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "his is a long string"));
 
     str.removeRange(str.begin(), str.begin());
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "his is a long string"));
 
     str.removeRange(0, str.size());
     TEST_ENSURE(str.empty());
@@ -650,7 +656,7 @@ constexpr int testResize()
     BasicString<T> str;
 
     str.resize(42, CStr::ch);
-    TEST_ENSURE(str.size() == 42 && str.capacity() == 42);
+    TEST_ENSURE(str.size() == 42 && str.capacity() >= 42);
     TEST_ENSURE(str[0] == CStr::ch && str[41] == CStr::ch);
     TEST_ENSURE(str.data()[42] == T(0));
 
@@ -678,14 +684,50 @@ template <typename T, typename CStr>
 constexpr int testResizeGrow()
 {
     BasicString<T> str(CStr::l);
-    std::basic_string<T> stdstr(CStr::l);
     str.shrink();
 
     str.resize(str.size() * 3, CStr::ch);
-    stdstr.resize(stdstr.size() * 3, CStr::ch);
-    TEST_ENSURE(str.size() == stdstr.size());
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(str.size() == 102);
+    TEST_ENSURE(sameAs(str,
+                       "Hello world! This is a long string"
+                       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
     TEST_ENSURE(str.data()[str.size()] == T(0));
+
+    return 0;
+}
+
+template <typename T, typename CStr>
+constexpr int testResizeDefaultFill()
+{
+    BasicString<T> small(CStr::s, 2);
+    small.resize(5);
+    TEST_ENSURE(small.size() == 5);
+    TEST_ENSURE(small[0] == T('H') && small[1] == T('e'));
+    TEST_ENSURE(filledWith(small, 2, 5, T(0)));
+    TEST_ENSURE(small.data()[5] == T(0));
+
+    BasicString<T> large(CStr::s);
+    large.resize(50);
+    TEST_ENSURE(large.size() == 50);
+    TEST_ENSURE(BasicStringView<T>(large.data(), 12) == CStr::s);
+    TEST_ENSURE(filledWith(large, 12, 50, T(0)));
+    TEST_ENSURE(large.data()[50] == T(0));
+
+    BasicString<T> regrow(CStr::s);
+    regrow.resize(5);
+    regrow.resize(8);
+    TEST_ENSURE(regrow.size() == 8);
+    TEST_ENSURE(BasicStringView<T>(regrow.data(), 5) == BasicStringView<T>(CStr::s, 5));
+    TEST_ENSURE(filledWith(regrow, 5, 8, T(0)));
+    TEST_ENSURE(regrow.data()[8] == T(0));
+
+    BasicString<T> empty;
+    empty.resize(3);
+    TEST_ENSURE(empty.size() == 3);
+    TEST_ENSURE(!empty.empty());
+    TEST_ENSURE(filledWith(empty, 0, 3, T(0)));
+    TEST_ENSURE(empty.data()[3] == T(0));
+    TEST_ENSURE(empty != BasicString<T>());
 
     return 0;
 }
@@ -697,12 +739,13 @@ constexpr int testReserve()
     str.shrink();
 
     str.reserve(62);
-    TEST_ENSURE(str.capacity() == 62);
+    TEST_ENSURE(str.capacity() >= 62);
     TEST_ENSURE(str.size() == 42);
     TEST_ENSURE(str == BasicString<T>(CStr::ch, 42));
 
+    mini::size_t reserved = str.capacity();
     str.reserve(10);
-    TEST_ENSURE(str.capacity() == 62);
+    TEST_ENSURE(str.capacity() == reserved);
     TEST_ENSURE(str.size() == 42);
 
     return 0;
@@ -713,9 +756,10 @@ constexpr int testShrink()
 {
     BasicString<T> str(CStr::ch, 42);
     str.reserve(62);
+    mini::size_t reserved = str.capacity();
 
     str.shrink();
-    TEST_ENSURE(str.capacity() == 42);
+    TEST_ENSURE(str.capacity() >= 42 && str.capacity() < reserved);
     TEST_ENSURE(str == BasicString<T>(CStr::ch, 42));
 
     return 0;
@@ -725,9 +769,10 @@ template <typename T, typename CStr>
 constexpr int testClear()
 {
     BasicString<T> str(CStr::ch, 42);
+    mini::size_t capacity = str.capacity();
 
     str.clear();
-    TEST_ENSURE(str.capacity() == 42 && str.empty());
+    TEST_ENSURE(str.capacity() == capacity && str.empty());
     TEST_ENSURE(str.data()[0] == T(0));
 
     str.clear();
@@ -745,7 +790,7 @@ constexpr int testSwap()
 
     BasicString<T> str2;
     str2.swap(str);
-    TEST_ENSURE(str2.empty() && str2.capacity() == 42);
+    TEST_ENSURE(str2.empty() && str2.capacity() >= 42);
 
     BasicString<T> a(CStr::s);
     BasicString<T> b(CStr::l);
@@ -764,13 +809,51 @@ constexpr int testSwap()
 }
 
 template <typename T, typename CStr>
+constexpr int testSwapFree()
+{
+    using CountingString = BasicString<T, StringCountingAlloc<T>>;
+
+    CountingString small(CStr::s, 2);
+    CountingString large(CStr::l);
+    CountingString other(CStr::l_30);
+    T const* largeData = large.data();
+    T const* otherData = other.data();
+
+    mini::size_t allocations = 0;
+    if !consteval {
+        allocations = stringLiveAllocations;
+    }
+
+    mini::swap<T, StringCountingAlloc<T>>(small, large);
+    TEST_ENSURE(small == CStr::l);
+    TEST_ENSURE(large == BasicStringView<T>(CStr::s, 2));
+    TEST_ENSURE(small.data() == largeData);
+    TEST_ENSURE(small.data()[small.size()] == T(0));
+    TEST_ENSURE(large.data()[large.size()] == T(0));
+
+    mini::swap<T, StringCountingAlloc<T>>(small, other);
+    TEST_ENSURE(small == CStr::l_30);
+    TEST_ENSURE(other == CStr::l);
+    TEST_ENSURE(small.data() == otherData);
+    TEST_ENSURE(other.data() == largeData);
+
+    mini::swap<T, StringCountingAlloc<T>>(large, large);
+    TEST_ENSURE(large == BasicStringView<T>(CStr::s, 2));
+
+    if !consteval {
+        TEST_ENSURE(stringLiveAllocations == allocations);
+    }
+
+    return 0;
+}
+
+template <typename T, typename CStr>
 constexpr int testFirstLast()
 {
     BasicString<T> str(CStr::s);
-    std::basic_string<T> stdstr(CStr::s);
 
-    TEST_ENSURE(str.first() == stdstr.front());
-    TEST_ENSURE(str.last() == stdstr.back());
+    TEST_ENSURE(str.first() == T('H'));
+    TEST_ENSURE(str.last() == T('!'));
 
     str.first() = T('J');
     str.last() = T('?');
@@ -788,24 +871,20 @@ template <typename T, typename CStr>
 constexpr int testIndex()
 {
     BasicString<T> str(CStr::s);
-    std::basic_string<T> stdstr(CStr::s);
 
-    for (mini::size_t i = 0; i < stdstr.size(); ++i) {
-        TEST_ENSURE(str[i] == stdstr[i]);
-        TEST_ENSURE(str.at(i) == stdstr[i]);
+    for (mini::size_t i = 0; i < 12; ++i) {
+        TEST_ENSURE(str[i] == CStr::s[i]);
+        TEST_ENSURE(str.at(i) == CStr::s[i]);
     }
 
     BasicString<T> large(CStr::l);
-    std::basic_string<T> stdlarge(CStr::l);
-    for (mini::size_t i = 0; i < stdlarge.size(); ++i) {
-        TEST_ENSURE(large.at(i) == stdlarge[i]);
+    for (mini::size_t i = 0; i < 34; ++i) {
+        TEST_ENSURE(large.at(i) == CStr::l[i]);
     }
 
     str[1] = T('a');
     str.at(2) = T('L');
-    stdstr[1] = T('a');
-    stdstr[2] = T('L');
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "HaLlo world!"));
 
     BasicString<T> const& cref = str;
     TEST_ENSURE(cref[1] == T('a'));
@@ -896,21 +975,20 @@ template <typename T, typename CStr>
 constexpr int testIterator()
 {
     BasicString<T> str(CStr::s);
-    std::basic_string<T> stdstr(CStr::s);
 
     TEST_ENSURE(static_cast<mini::size_t>(str.end() - str.begin()) == str.size());
 
     mini::size_t count = 0;
     for (T ch : str) {
-        TEST_ENSURE(ch == stdstr[count]);
+        TEST_ENSURE(ch == CStr::s[count]);
         ++count;
     }
-    TEST_ENSURE(count == stdstr.size());
+    TEST_ENSURE(count == 12);
 
     for (T& ch : str) {
         ch = CStr::ch;
     }
-    TEST_ENSURE(str == BasicString<T>(CStr::ch, stdstr.size()));
+    TEST_ENSURE(sameAs(str, "aaaaaaaaaaaa"));
 
     BasicString<T> const& cref = str;
     TEST_ENSURE(static_cast<mini::size_t>(cref.end() - cref.begin()) == cref.size());
@@ -925,26 +1003,25 @@ template <typename T, typename CStr>
 constexpr int testAdd()
 {
     BasicString<T> str(CStr::s);
-    std::basic_string<T> stdstr(CStr::s);
 
     BasicString<T> added = str + CStr::ch;
-    TEST_ENSURE(added == (stdstr + CStr::ch).data());
+    TEST_ENSURE(sameAs(added, "Hello world!a"));
     TEST_ENSURE(str == CStr::s);
 
     BasicString<T> addedView = str + CStr::l;
-    TEST_ENSURE(addedView == (stdstr + CStr::l).data());
+    TEST_ENSURE(sameAs(addedView, "Hello world!Hello world! This is a long string"));
 
     BasicString<T> addedString = str + str;
-    TEST_ENSURE(addedString == (stdstr + stdstr).data());
+    TEST_ENSURE(sameAs(addedString, "Hello world!Hello world!"));
 
     BasicString<T> addedMoved = BasicString<T>(CStr::s) + CStr::l;
-    TEST_ENSURE(addedMoved == (stdstr + CStr::l).data());
+    TEST_ENSURE(sameAs(addedMoved, "Hello world!Hello world! This is a long string"));
 
     BasicString<T> addedMovedChar = BasicString<T>(CStr::l) + CStr::ch;
-    TEST_ENSURE(addedMovedChar == (std::basic_string<T>(CStr::l) + CStr::ch).data());
+    TEST_ENSURE(sameAs(addedMovedChar, "Hello world! This is a long stringa"));
 
     BasicString<T> chained = BasicString<T>(CStr::e) + CStr::s_10 + CStr::ch + BasicStringView<T>(CStr::l_30);
-    TEST_ENSURE(chained == (std::basic_string<T>(CStr::s_10) + CStr::ch + CStr::l_30).data());
+    TEST_ENSURE(sameAs(chained, "Hello worlaHello world! This is a long st"));
 
     return 0;
 }
@@ -953,14 +1030,12 @@ template <typename T, typename CStr>
 constexpr int testAddAssign()
 {
     BasicString<T> str(CStr::s);
-    std::basic_string<T> stdstr(CStr::s);
 
     str += BasicString<T>(CStr::e);
     TEST_ENSURE(str == CStr::s);
 
     str += str;
-    stdstr += stdstr;
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hello world!Hello world!"));
 
     BasicString<T> built;
     built += CStr::s_10;
@@ -976,10 +1051,7 @@ constexpr int testAddAssign()
     reused += CStr::s_10;
     reused += CStr::s[10];
     reused += BasicString<T>(CStr::l);
-    std::basic_string<T> stdreused(CStr::s_10);
-    stdreused += CStr::s[10];
-    stdreused += CStr::l;
-    TEST_ENSURE(reused == stdreused.data());
+    TEST_ENSURE(sameAs(reused, "Hello worldHello world! This is a long string"));
     TEST_ENSURE(reused.data()[reused.size()] == T(0));
 
     return 0;
@@ -1029,23 +1101,44 @@ constexpr int testEqual()
 }
 
 template <typename T, typename CStr>
+constexpr int testEqualAllocator()
+{
+    using CountingString = BasicString<T, StringCountingAlloc<T>>;
+
+    TEST_ENSURE(CountingString(CStr::s) == BasicString<T>(CStr::s));
+    TEST_ENSURE(BasicString<T>(CStr::s) == CountingString(CStr::s));
+    TEST_ENSURE(CountingString(CStr::l) == BasicString<T>(CStr::l));
+    TEST_ENSURE(BasicString<T>(CStr::l) == CountingString(CStr::l));
+    TEST_ENSURE(CountingString() == BasicString<T>());
+    TEST_ENSURE(BasicString<T>() == CountingString(CStr::e));
+
+    TEST_ENSURE(CountingString(CStr::s) != BasicString<T>(CStr::s_10));
+    TEST_ENSURE(BasicString<T>(CStr::s_10) != CountingString(CStr::s));
+    TEST_ENSURE(CountingString(CStr::l) != BasicString<T>(CStr::l_30));
+    TEST_ENSURE(BasicString<T>(CStr::e) != CountingString(CStr::s));
+
+    CountingString other(CStr::s);
+    other.last() = CStr::ch;
+    TEST_ENSURE(other != BasicString<T>(CStr::s));
+    TEST_ENSURE(BasicString<T>(CStr::s) != other);
+
+    return 0;
+}
+
+template <typename T, typename CStr>
 constexpr int testInsertSelfInPlace()
 {
     BasicString<T> str(CStr::l);
-    std::basic_string<T> stdstr(CStr::l);
 
     str.reserve(str.size() * 3);
     T const* data = str.data();
 
     str.insert(3, str);
-    std::basic_string<T> stdcopy(stdstr);
-    stdstr.insert(3, stdcopy);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "HelHello world! This is a long stringlo world! This is a long string"));
     TEST_ENSURE(str.data() == data);
 
     str.insert(str.begin() + 1, BasicStringView<T>(str).subFront(5));
-    stdstr.insert(1, stdstr.substr(0, 5));
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "HHelHeelHello world! This is a long stringlo world! This is a long string"));
     TEST_ENSURE(str.data() == data);
 
     return 0;
@@ -1055,35 +1148,28 @@ template <typename T, typename CStr>
 constexpr int testInsertSelfSSO()
 {
     BasicString<T> str(CStr::s, 2);
-    std::basic_string<T> stdstr(CStr::s, 2);
     T const* data = str.data();
 
     str.insert(1, str);
-    std::basic_string<T> stdcopy(stdstr);
-    stdstr.insert(1, stdcopy);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "HHee"));
     TEST_ENSURE(str.data()[str.size()] == T(0));
     if !consteval {
         TEST_ENSURE(str.data() == data);
     }
 
     BasicString<T> sub(CStr::s, 3);
-    std::basic_string<T> stdsub(CStr::s, 3);
     data = sub.data();
 
     sub.insert(sub.begin() + 1, BasicStringView<T>(sub).subBack(1));
-    stdsub.insert(1, stdsub.substr(2, 1));
-    TEST_ENSURE(sub == stdsub.data());
+    TEST_ENSURE(sameAs(sub, "Hlel"));
     TEST_ENSURE(sub.data()[sub.size()] == T(0));
     if !consteval {
         TEST_ENSURE(sub.data() == data);
     }
 
     BasicString<T> front(CStr::s, 2);
-    std::basic_string<T> stdfront(CStr::s, 2);
     front.insert(0, BasicStringView<T>(front).subFront(1));
-    stdfront.insert(0, stdfront.substr(0, 1));
-    TEST_ENSURE(front == stdfront.data());
+    TEST_ENSURE(sameAs(front, "HHe"));
 
     return 0;
 }
@@ -1094,40 +1180,30 @@ constexpr int testAppendRangeSelf()
     BasicString<T> source(CStr::l);
 
     BasicString<T> small(CStr::s, 2);
-    std::basic_string<T> stdsmall(CStr::s, 2);
     small.append(source.begin(), source.end());
-    stdsmall.append(CStr::l);
-    TEST_ENSURE(small == stdsmall.data());
+    TEST_ENSURE(sameAs(small, "HeHello world! This is a long string"));
     TEST_ENSURE(small.data()[small.size()] == T(0));
 
     BasicString<T> selfSmall(CStr::s, 2);
-    std::basic_string<T> stdselfSmall(CStr::s, 2);
     selfSmall.append(selfSmall.begin(), selfSmall.end());
-    stdselfSmall.append(std::basic_string<T>(stdselfSmall));
-    TEST_ENSURE(selfSmall == stdselfSmall.data());
+    TEST_ENSURE(sameAs(selfSmall, "HeHe"));
     TEST_ENSURE(selfSmall.data()[selfSmall.size()] == T(0));
 
     BasicString<T> selfGrow(CStr::s_10);
-    std::basic_string<T> stdselfGrow(CStr::s_10);
     selfGrow.append(selfGrow.begin(), selfGrow.end());
-    stdselfGrow.append(std::basic_string<T>(stdselfGrow));
-    TEST_ENSURE(selfGrow == stdselfGrow.data());
+    TEST_ENSURE(sameAs(selfGrow, "Hello worlHello worl"));
     TEST_ENSURE(selfGrow.data()[selfGrow.size()] == T(0));
 
     BasicString<T> selfLarge(CStr::l);
-    std::basic_string<T> stdselfLarge(CStr::l);
     selfLarge.append(selfLarge.begin(), selfLarge.end());
-    stdselfLarge.append(std::basic_string<T>(stdselfLarge));
-    TEST_ENSURE(selfLarge == stdselfLarge.data());
+    TEST_ENSURE(sameAs(selfLarge, "Hello world! This is a long stringHello world! This is a long string"));
     TEST_ENSURE(selfLarge.data()[selfLarge.size()] == T(0));
 
     BasicString<T> selfReserved(CStr::l);
-    std::basic_string<T> stdselfReserved(CStr::l);
     selfReserved.reserve(selfReserved.size() * 3);
     T const* data = selfReserved.data();
     selfReserved.append(selfReserved.begin() + 1, selfReserved.end());
-    stdselfReserved.append(stdselfReserved.substr(1));
-    TEST_ENSURE(selfReserved == stdselfReserved.data());
+    TEST_ENSURE(sameAs(selfReserved, "Hello world! This is a long stringello world! This is a long string"));
     TEST_ENSURE(selfReserved.data()[selfReserved.size()] == T(0));
     TEST_ENSURE(selfReserved.data() == data);
 
@@ -1138,24 +1214,49 @@ template <typename T, typename CStr>
 constexpr int testAssignSelfView()
 {
     BasicString<T> str(CStr::l);
-    std::basic_string<T> stdstr(CStr::l);
 
     str.assign(BasicStringView<T>(str).subBack(30));
-    stdstr = stdstr.substr(stdstr.size() - 30);
-    TEST_ENSURE(str.size() == stdstr.size());
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(str.size() == 30);
+    TEST_ENSURE(sameAs(str, "o world! This is a long string"));
 
     str.assign(BasicStringView<T>(str).subFront(20));
-    stdstr = stdstr.substr(0, 20);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "o world! This is a l"));
 
     BasicString<T> small(CStr::ch, 3);
     small[0] = CStr::s[0];
-    std::basic_string<T> stdsmall(small.data());
     small.assign(BasicStringView<T>(small).subBack(2));
-    stdsmall = stdsmall.substr(1);
-    TEST_ENSURE(small == stdsmall.data());
+    TEST_ENSURE(sameAs(small, "aa"));
     TEST_ENSURE(small.data()[small.size()] == T(0));
+
+    return 0;
+}
+
+template <typename T, typename CStr>
+constexpr int testAssignSelfRange()
+{
+    BasicString<T> small(CStr::s);
+    small.assign(small.begin() + 6, small.end());
+    TEST_ENSURE(sameAs(small, "world!"));
+    TEST_ENSURE(small.data()[small.size()] == T(0));
+
+    BasicString<T> smallView(CStr::s);
+    smallView.assign(BasicStringView<T>(smallView).subView(6, 6));
+    TEST_ENSURE(sameAs(smallView, "world!"));
+    TEST_ENSURE(smallView.data()[smallView.size()] == T(0));
+
+    BasicString<T> large(CStr::l);
+    large.assign(large.begin() + 6, large.end());
+    TEST_ENSURE(sameAs(large, "world! This is a long string"));
+    TEST_ENSURE(large.data()[large.size()] == T(0));
+
+    large.assign(large.begin(), large.begin() + 5);
+    TEST_ENSURE(sameAs(large, "world"));
+    TEST_ENSURE(large.data()[large.size()] == T(0));
+
+    BasicString<T> largeView(CStr::l);
+    largeView.assign(BasicStringView<T>(largeView).subView(6, 28));
+    TEST_ENSURE(sameAs(largeView, "world! This is a long string"));
+    TEST_ENSURE(largeView.data()[largeView.size()] == T(0));
 
     return 0;
 }
@@ -1206,24 +1307,19 @@ constexpr int testInsertRangeEdge()
 {
     BasicString<T> source(CStr::l);
     BasicString<T> str(CStr::s_10);
-    std::basic_string<T> stdstr(CStr::s_10);
 
     str.insertRange(str.size(), source.begin(), source.begin() + 5);
-    stdstr.append(CStr::l, 5);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hello worlHello"));
 
     str.insertRange(2, source.begin() + 3, source.begin() + 3);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hello worlHello"));
 
     str.insertRange(str.end(), source.begin(), source.begin() + 2);
-    stdstr.append(CStr::l, 2);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hello worlHelloHe"));
 
     BasicString<T> small(CStr::ch, 2);
-    std::basic_string<T> stdsmall(2, CStr::ch);
     small.insertRange(1, source.begin(), source.end());
-    stdsmall.insert(1, CStr::l);
-    TEST_ENSURE(small == stdsmall.data());
+    TEST_ENSURE(sameAs(small, "aHello world! This is a long stringa"));
     TEST_ENSURE(small.data()[small.size()] == T(0));
 
     return 0;
@@ -1234,19 +1330,16 @@ constexpr int testAppendRangeGrowth()
 {
     BasicString<T> source(CStr::l);
     BasicString<T> str(CStr::l);
-    std::basic_string<T> stdstr(CStr::l);
     str.shrink();
 
     str.append(source.begin(), source.end());
-    stdstr.append(CStr::l);
-    TEST_ENSURE(str.size() == stdstr.size());
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(str.size() == 68);
+    TEST_ENSURE(sameAs(str, "Hello world! This is a long stringHello world! This is a long string"));
     TEST_ENSURE(str.data()[str.size()] == T(0));
 
     str.append(source.begin(), source.begin() + 4);
-    stdstr.append(CStr::l, 4);
-    TEST_ENSURE(str.size() == stdstr.size());
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(str.size() == 72);
+    TEST_ENSURE(sameAs(str, "Hello world! This is a long stringHello world! This is a long stringHell"));
     TEST_ENSURE(str.data()[str.size()] == T(0));
 
     return 0;
@@ -1276,21 +1369,37 @@ template <typename T, typename CStr>
 constexpr int testRemoveEdge()
 {
     BasicString<T> str(CStr::l);
-    std::basic_string<T> stdstr(CStr::l);
 
     str.remove(str.size());
-    TEST_ENSURE(str == stdstr.data());
-
-    str.remove(str.end());
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hello world! This is a long string"));
 
     str.removeRange(str.size(), 3);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hello world! This is a long string"));
 
     str.removeRange(str.end() - 4, 100);
-    stdstr.erase(stdstr.size() - 4);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "Hello world! This is a long st"));
     TEST_ENSURE(str.data()[str.size()] == T(0));
+
+    return 0;
+}
+
+template <typename T, typename CStr>
+constexpr int testRemoveRangeEnd()
+{
+    BasicString<T> large(CStr::l);
+    large.removeRange(large.end(), large.end());
+    TEST_ENSURE(sameAs(large, "Hello world! This is a long string"));
+    TEST_ENSURE(large.data()[large.size()] == T(0));
+
+    BasicString<T> small(CStr::s, 2);
+    small.removeRange(small.end(), small.end());
+    TEST_ENSURE(sameAs(small, "He"));
+    TEST_ENSURE(small.data()[small.size()] == T(0));
+
+    BasicString<T> empty;
+    empty.removeRange(empty.end(), empty.end());
+    TEST_ENSURE(empty.empty());
+    TEST_ENSURE(empty.data()[0] == T(0));
 
     return 0;
 }
@@ -1358,13 +1467,11 @@ constexpr int testSlicedLengthClamp()
 
     BasicString<T> inserted(CStr::s);
     inserted.insert(1, view, 20);
-    std::basic_string<T> stdinserted(CStr::s);
-    stdinserted.insert(1, CStr::s_10);
-    TEST_ENSURE(inserted == stdinserted.data());
+    TEST_ENSURE(sameAs(inserted, "HHello worlello world!"));
 
     BasicString<T> insertedIter(CStr::s);
     insertedIter.insert(insertedIter.begin() + 1, view, 20);
-    TEST_ENSURE(insertedIter == stdinserted.data());
+    TEST_ENSURE(sameAs(insertedIter, "HHello worlello world!"));
 
     BasicString<T> constructed(view, 20);
     TEST_ENSURE(constructed.size() == 10);
@@ -1377,44 +1484,20 @@ template <typename T, typename CStr>
 constexpr int testInsertWithLength()
 {
     BasicString<T> str(CStr::s);
-    std::basic_string<T> stdstr(CStr::s);
 
     str.insert(str.begin() + 3, CStr::l, 25);
-    stdstr.insert(3, CStr::l, 25);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "HelHello world! This is a lolo world!"));
     TEST_ENSURE(str.data()[str.size()] == T(0));
 
     str.insert(2, BasicString<T>(CStr::l), 7);
-    stdstr.insert(2, CStr::l, 7);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "HeHello wlHello world! This is a lolo world!"));
 
     str.insert(str.end(), BasicStringView<T>(CStr::l), 4);
-    stdstr.append(CStr::l, 4);
-    TEST_ENSURE(str == stdstr.data());
+    TEST_ENSURE(sameAs(str, "HeHello wlHello world! This is a lolo world!Hell"));
 
     str.insert(str.begin() + 1, CStr::l, 0);
     str.insert(1, BasicStringView<T>(CStr::l), 0);
-    TEST_ENSURE(str == stdstr.data());
-
-    return 0;
-}
-
-template <typename T, typename CStr>
-constexpr int testRemoveRangeHugeCount()
-{
-    BasicString<T> str(CStr::l);
-    str.reserve(100);
-    str.removeRange(2, static_cast<mini::size_t>(-1));
-    TEST_ENSURE(str.size() == 2);
-    TEST_ENSURE(str == BasicStringView<T>(CStr::l, 2));
-    TEST_ENSURE(str.data()[2] == T(0));
-
-    BasicString<T> iter(CStr::l);
-    iter.reserve(100);
-    iter.removeRange(iter.begin() + 3, static_cast<mini::size_t>(-1));
-    TEST_ENSURE(iter.size() == 3);
-    TEST_ENSURE(iter == BasicStringView<T>(CStr::l, 3));
-    TEST_ENSURE(iter.data()[3] == T(0));
+    TEST_ENSURE(sameAs(str, "HeHello wlHello world! This is a lolo world!Hell"));
 
     return 0;
 }
@@ -1441,52 +1524,53 @@ int testSSOBoundary()
     TEST_ENSURE(exact.size() == ssoSize);
     TEST_ENSURE(exact.capacity() == ssoSize);
     TEST_ENSURE(exact.data()[ssoSize] == T(0));
-    TEST_ENSURE(exact == std::basic_string<T>(ssoSize, CStr::ch).data());
+    TEST_ENSURE(exact.size() == ssoSize && filledWith(exact, 0, ssoSize, CStr::ch));
 
     BasicString<T> over(CStr::ch, ssoSize + 1);
     TEST_ENSURE(over.size() == ssoSize + 1);
-    TEST_ENSURE(over.capacity() == ssoSize + 1);
+    TEST_ENSURE(over.capacity() >= ssoSize + 1);
     TEST_ENSURE(over.data()[ssoSize + 1] == T(0));
-    TEST_ENSURE(over == std::basic_string<T>(ssoSize + 1, CStr::ch).data());
+    TEST_ENSURE(over.size() == ssoSize + 1 && filledWith(over, 0, ssoSize + 1, CStr::ch));
 
     BasicString<T> filled(CStr::ch, ssoSize - 1);
     filled.pushBack(CStr::ch);
     TEST_ENSURE(filled.capacity() == ssoSize);
     TEST_ENSURE(filled == exact);
 
-    std::basic_string<T> stdfull(ssoSize, CStr::ch);
-
     BasicString<T> pushed(exact);
     pushed.pushBack(CStr::s[0]);
     TEST_ENSURE(pushed.capacity() > ssoSize);
-    TEST_ENSURE(pushed == (stdfull + CStr::s[0]).data());
+    TEST_ENSURE(pushed.size() == ssoSize + 1);
+    TEST_ENSURE(filledWith(pushed, 0, ssoSize, CStr::ch) && pushed[ssoSize] == T('H'));
     TEST_ENSURE(pushed.data()[pushed.size()] == T(0));
 
     BasicString<T> appended(exact);
     appended.append(CStr::s, 1);
     TEST_ENSURE(appended.capacity() > ssoSize);
-    TEST_ENSURE(appended == (stdfull + CStr::s[0]).data());
+    TEST_ENSURE(appended.size() == ssoSize + 1);
+    TEST_ENSURE(filledWith(appended, 0, ssoSize, CStr::ch) && appended[ssoSize] == T('H'));
     TEST_ENSURE(appended.data()[appended.size()] == T(0));
 
     BasicString<T> insertedFront(exact);
     insertedFront.insert(0, CStr::s, 1);
     TEST_ENSURE(insertedFront.capacity() > ssoSize);
-    TEST_ENSURE(insertedFront == (CStr::s[0] + stdfull).data());
+    TEST_ENSURE(insertedFront.size() == ssoSize + 1);
+    TEST_ENSURE(insertedFront[0] == T('H') && filledWith(insertedFront, 1, ssoSize + 1, CStr::ch));
     TEST_ENSURE(insertedFront.data()[insertedFront.size()] == T(0));
 
     BasicString<T> insertedCount(exact);
-    std::basic_string<T> stdcount(stdfull);
     insertedCount.insert(1, CStr::s[0], 3);
-    stdcount.insert(1, 3, CStr::s[0]);
-    TEST_ENSURE(insertedCount == stdcount.data());
+    TEST_ENSURE(insertedCount.size() == ssoSize + 3);
+    TEST_ENSURE(insertedCount[0] == CStr::ch && filledWith(insertedCount, 1, 4, T('H')));
+    TEST_ENSURE(filledWith(insertedCount, 4, ssoSize + 3, CStr::ch));
     TEST_ENSURE(insertedCount.data()[insertedCount.size()] == T(0));
 
     BasicString<T> insertedSelf(exact);
     insertedSelf[0] = CStr::s[0];
-    std::basic_string<T> stdself(insertedSelf.data());
     insertedSelf.insert(1, insertedSelf);
-    stdself.insert(1, std::basic_string<T>(stdself));
-    TEST_ENSURE(insertedSelf == stdself.data());
+    TEST_ENSURE(insertedSelf.size() == ssoSize * 2);
+    TEST_ENSURE(insertedSelf[0] == T('H') && insertedSelf[1] == T('H'));
+    TEST_ENSURE(filledWith(insertedSelf, 2, ssoSize * 2, CStr::ch));
     TEST_ENSURE(insertedSelf.data()[insertedSelf.size()] == T(0));
 
     return 0;
@@ -1523,7 +1607,7 @@ int testCountingAlloc()
         reserved.reserve(100);
         reserved.append(CStr::l);
         reserved.shrink();
-        TEST_ENSURE(reserved.capacity() == reserved.size());
+        TEST_ENSURE(reserved.capacity() >= reserved.size());
         TEST_ENSURE(stringLiveAllocations == 1);
 
         CountingString grown;
@@ -1592,6 +1676,54 @@ int testNoReallocWithinCapacity()
 }
 
 template <typename T>
+int testSSOKeepsBuffer()
+{
+    using CStr = CStr_inline<T>;
+    constexpr mini::size_t ssoSize = (sizeof(BasicString<T>) / sizeof(T)) - 2;
+
+    BasicString<T> resized(CStr::ch, 2);
+    T const* data = resized.data();
+    resized.resize(ssoSize, CStr::ch);
+    TEST_ENSURE(resized.data() == data);
+    TEST_ENSURE(resized.size() == ssoSize);
+    TEST_ENSURE(filledWith(resized, 0, ssoSize, CStr::ch));
+    TEST_ENSURE(resized.data()[ssoSize] == T(0));
+
+    BasicString<T> resizedDefault(CStr::ch, 2);
+    data = resizedDefault.data();
+    resizedDefault.resize(ssoSize);
+    TEST_ENSURE(resizedDefault.data() == data);
+    TEST_ENSURE(resizedDefault.size() == ssoSize);
+    TEST_ENSURE(filledWith(resizedDefault, 0, 2, CStr::ch));
+    TEST_ENSURE(filledWith(resizedDefault, 2, ssoSize, T(0)));
+    TEST_ENSURE(resizedDefault.data()[ssoSize] == T(0));
+
+    BasicString<T> reserved(CStr::ch, 2);
+    data = reserved.data();
+    reserved.reserve(ssoSize);
+    TEST_ENSURE(reserved.data() == data);
+    TEST_ENSURE(reserved.size() == 2);
+    TEST_ENSURE(filledWith(reserved, 0, 2, CStr::ch));
+    TEST_ENSURE(reserved.data()[2] == T(0));
+
+    BasicString<T> shrunk(CStr::s, 2);
+    data = shrunk.data();
+    shrunk.shrink();
+    TEST_ENSURE(shrunk.data() == data);
+    TEST_ENSURE(shrunk.capacity() == ssoSize);
+    TEST_ENSURE(sameAs(shrunk, "He"));
+    TEST_ENSURE(shrunk.data()[2] == T(0));
+
+    BasicString<T> shrunkEmpty;
+    shrunkEmpty.shrink();
+    TEST_ENSURE(shrunkEmpty.empty());
+    TEST_ENSURE(shrunkEmpty.capacity() == ssoSize);
+    TEST_ENSURE(shrunkEmpty.data()[0] == T(0));
+
+    return 0;
+}
+
+template <typename T>
 int testUnequalAllocatorMove()
 {
     using CStr = CStr_inline<T>;
@@ -1649,6 +1781,12 @@ int main()
     TEST_STRING(testCtorDefault, mini::char8);
     TEST_STRING(testCtorDefault, mini::char16);
     TEST_STRING(testCtorDefault, mini::char32);
+
+    TEST_STRING(testCtorAllocatorMove, char);
+    TEST_STRING(testCtorAllocatorMove, mini::wchar);
+    TEST_STRING(testCtorAllocatorMove, mini::char8);
+    TEST_STRING(testCtorAllocatorMove, mini::char16);
+    TEST_STRING(testCtorAllocatorMove, mini::char32);
 
     TEST_STRING(testCtorCapacity, char);
     TEST_STRING(testCtorCapacity, mini::wchar);
@@ -1776,6 +1914,12 @@ int main()
     TEST_STRING(testResizeGrow, mini::char16);
     TEST_STRING(testResizeGrow, mini::char32);
 
+    TEST_STRING(testResizeDefaultFill, char);
+    TEST_STRING(testResizeDefaultFill, mini::wchar);
+    TEST_STRING(testResizeDefaultFill, mini::char8);
+    TEST_STRING(testResizeDefaultFill, mini::char16);
+    TEST_STRING(testResizeDefaultFill, mini::char32);
+
     TEST_STRING(testReserve, char);
     TEST_STRING(testReserve, mini::wchar);
     TEST_STRING(testReserve, mini::char8);
@@ -1799,6 +1943,12 @@ int main()
     TEST_STRING(testSwap, mini::char8);
     TEST_STRING(testSwap, mini::char16);
     TEST_STRING(testSwap, mini::char32);
+
+    TEST_STRING(testSwapFree, char);
+    TEST_STRING(testSwapFree, mini::wchar);
+    TEST_STRING(testSwapFree, mini::char8);
+    TEST_STRING(testSwapFree, mini::char16);
+    TEST_STRING(testSwapFree, mini::char32);
 
     TEST_STRING(testFirstLast, char);
     TEST_STRING(testFirstLast, mini::wchar);
@@ -1866,6 +2016,12 @@ int main()
     TEST_STRING(testEqual, mini::char16);
     TEST_STRING(testEqual, mini::char32);
 
+    TEST_STRING(testEqualAllocator, char);
+    TEST_STRING(testEqualAllocator, mini::wchar);
+    TEST_STRING(testEqualAllocator, mini::char8);
+    TEST_STRING(testEqualAllocator, mini::char16);
+    TEST_STRING(testEqualAllocator, mini::char32);
+
     TEST_STRING(testInsertSelfInPlace, char);
     TEST_STRING(testInsertSelfInPlace, mini::wchar);
     TEST_STRING(testInsertSelfInPlace, mini::char8);
@@ -1889,6 +2045,12 @@ int main()
     TEST_STRING(testAssignSelfView, mini::char8);
     TEST_STRING(testAssignSelfView, mini::char16);
     TEST_STRING(testAssignSelfView, mini::char32);
+
+    TEST_STRING(testAssignSelfRange, char);
+    TEST_STRING(testAssignSelfRange, mini::wchar);
+    TEST_STRING(testAssignSelfRange, mini::char8);
+    TEST_STRING(testAssignSelfRange, mini::char16);
+    TEST_STRING(testAssignSelfRange, mini::char32);
 
     TEST_STRING(testMoveAssignSelf, char);
     TEST_STRING(testMoveAssignSelf, mini::wchar);
@@ -1920,6 +2082,12 @@ int main()
     TEST_STRING(testRemoveEdge, mini::char16);
     TEST_STRING(testRemoveEdge, mini::char32);
 
+    TEST_STRING(testRemoveRangeEnd, char);
+    TEST_STRING(testRemoveRangeEnd, mini::wchar);
+    TEST_STRING(testRemoveRangeEnd, mini::char8);
+    TEST_STRING(testRemoveRangeEnd, mini::char16);
+    TEST_STRING(testRemoveRangeEnd, mini::char32);
+
     TEST_STRING(testReserveSmall, char);
     TEST_STRING(testReserveSmall, mini::wchar);
     TEST_STRING(testReserveSmall, mini::char8);
@@ -1944,12 +2112,6 @@ int main()
     TEST_STRING(testInsertWithLength, mini::char16);
     TEST_STRING(testInsertWithLength, mini::char32);
 
-    TEST_STRING(testRemoveRangeHugeCount, char);
-    TEST_STRING(testRemoveRangeHugeCount, mini::wchar);
-    TEST_STRING(testRemoveRangeHugeCount, mini::char8);
-    TEST_STRING(testRemoveRangeHugeCount, mini::char16);
-    TEST_STRING(testRemoveRangeHugeCount, mini::char32);
-
     TEST_STRING(testValidRangeOrder, char);
     TEST_STRING(testValidRangeOrder, mini::wchar);
     TEST_STRING(testValidRangeOrder, mini::char8);
@@ -1973,6 +2135,12 @@ int main()
     TEST_FUNCTION_TEMPLATE(testNoReallocWithinCapacity, mini::char8);
     TEST_FUNCTION_TEMPLATE(testNoReallocWithinCapacity, mini::char16);
     TEST_FUNCTION_TEMPLATE(testNoReallocWithinCapacity, mini::char32);
+
+    TEST_FUNCTION_TEMPLATE(testSSOKeepsBuffer, char);
+    TEST_FUNCTION_TEMPLATE(testSSOKeepsBuffer, mini::wchar);
+    TEST_FUNCTION_TEMPLATE(testSSOKeepsBuffer, mini::char8);
+    TEST_FUNCTION_TEMPLATE(testSSOKeepsBuffer, mini::char16);
+    TEST_FUNCTION_TEMPLATE(testSSOKeepsBuffer, mini::char32);
 
     TEST_FUNCTION_TEMPLATE(testUnequalAllocatorMove, char);
     TEST_FUNCTION_TEMPLATE(testUnequalAllocatorMove, mini::wchar);

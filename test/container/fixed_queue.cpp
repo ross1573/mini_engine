@@ -1,57 +1,48 @@
-#include "test_macro.h"
-
 import mini.test;
 
-using mini::Array;
 using mini::ArrayView;
 using mini::FixedQueue;
 using mini::InitializerList;
 
 template <typename T, size_t CapN>
-constexpr mini::int32 testQueue(FixedQueue<T, CapN> const& que, Array<T> const& arr)
+constexpr mini::int32 testQueue(FixedQueue<T, CapN> const& que,
+                                InitializerList<mini::int32> expected,
+                                TestCounter* counter)
 {
-    TEST_ENSURE(que.size() == arr.size());
+    TEST_ENSURE(que.size() == expected.size());
     TEST_ENSURE(que.size() == distance(que.begin(), que.end()));
 
-    if (!arr.empty()) {
-        TEST_ENSURE(que.first() == arr.first());
-        TEST_ENSURE(que.last() == arr.last());
+    if (expected.size() != 0) {
+        TEST_ENSURE(que.first() == makeObject<T>(expected.begin()[0], counter));
+        TEST_ENSURE(que.last() == makeObject<T>(expected.begin()[expected.size() - 1], counter));
     }
 
     for (size_t i = 0; i < que.size(); ++i) {
-        TEST_ENSURE(que[i] == arr[i]);
-        TEST_ENSURE(que.at(i) == arr.at(i));
-    }
-
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
+        TEST_ENSURE(que[i] == makeObject<T>(expected.begin()[i], counter));
+        TEST_ENSURE(que.at(i) == makeObject<T>(expected.begin()[i], counter));
     }
 
     return 0;
 }
 
 template <typename T, size_t CapN>
-constexpr void fill(FixedQueue<T, CapN>& que, Array<T>& arr, size_t count)
+constexpr void fill(FixedQueue<T, CapN>& que, size_t count, TestCounter* counter)
 {
     mini::int32 quecount = 33;
-    mini::int32 arrcount = 33;
 
     for (size_t i = 0; i < count; ++i) {
-        que.pushBack(makeObject<T>(++quecount));
-        arr.pushBack(makeObject<T>(++arrcount));
+        que.pushBack(makeObject<T>(++quecount, counter));
     }
 }
 
 template <typename T>
-constexpr void fillWrapped(FixedQueue<T, 8>& que, Array<T>& arr)
+constexpr void fillWrapped(FixedQueue<T, 8>& que, TestCounter* counter)
 {
-    fill<T, 8>(que, arr, 6);
+    fill<T, 8>(que, 6, counter);
     que.popFront(4);
-    arr.removeRange(arr.begin(), arr.begin() + 4);
 
     for (mini::int32 i = 0; i < 4; ++i) {
-        que.pushBack(makeObject<T>(60 + i));
-        arr.pushBack(makeObject<T>(60 + i));
+        que.pushBack(makeObject<T>(60 + i, counter));
     }
 }
 
@@ -95,26 +86,28 @@ constexpr mini::int32 testCtor()
 template <typename T>
 constexpr mini::int32 testCopyCtor()
 {
+    TestCounter counter;
+
     FixedQueue<T, 20> que;
-    Array<T> arr;
-    fill<T, 20>(que, arr, 20);
+    fill<T, 20>(que, 20, &counter);
 
     FixedQueue<T, 20> copied(que);
     TEST_ENSURE(copied == que);
-    TEST_ENSURE(testQueue(copied, arr) == 0);
+    TEST_ENSURE(testQueue(copied,
+                          {34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53},
+                          &counter) == 0);
 
     copied.popFront();
-    copied.pushBack(makeObject<T>(70));
-    arr.remove(0);
-    arr.pushBack(makeObject<T>(70));
-    TEST_ENSURE(testQueue(copied, arr) == 0);
+    copied.pushBack(makeObject<T>(70, &counter));
+    TEST_ENSURE(testQueue(copied,
+                          {35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 70},
+                          &counter) == 0);
 
     FixedQueue<T, 8> wrapped;
-    Array<T> wrappedArr;
-    fillWrapped<T>(wrapped, wrappedArr);
+    fillWrapped<T>(wrapped, &counter);
     FixedQueue<T, 8> wrappedCopied(wrapped);
-    TEST_ENSURE(testQueue(wrappedCopied, wrappedArr) == 0);
-    TEST_ENSURE(testQueue(wrapped, wrappedArr) == 0);
+    TEST_ENSURE(testQueue(wrappedCopied, {38, 39, 60, 61, 62, 63}, &counter) == 0);
+    TEST_ENSURE(testQueue(wrapped, {38, 39, 60, 61, 62, 63}, &counter) == 0);
 
     return 0;
 }
@@ -122,19 +115,21 @@ constexpr mini::int32 testCopyCtor()
 template <typename T>
 constexpr mini::int32 testMoveCtor()
 {
+    TestCounter counter;
+
     FixedQueue<T, 20> que;
-    Array<T> arr;
-    fill<T, 20>(que, arr, 20);
+    fill<T, 20>(que, 20, &counter);
 
     FixedQueue<T, 20> moved(mini::moveCast(que));
     TEST_ENSURE(que.empty());
-    TEST_ENSURE(testQueue(moved, arr) == 0);
+    TEST_ENSURE(testQueue(moved,
+                          {34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53},
+                          &counter) == 0);
 
     FixedQueue<T, 8> wrapped;
-    Array<T> wrappedArr;
-    fillWrapped<T>(wrapped, wrappedArr);
+    fillWrapped<T>(wrapped, &counter);
     FixedQueue<T, 8> wrappedMoved(mini::moveCast(wrapped));
-    TEST_ENSURE(testQueue(wrappedMoved, wrappedArr) == 0);
+    TEST_ENSURE(testQueue(wrappedMoved, {38, 39, 60, 61, 62, 63}, &counter) == 0);
     TEST_ENSURE(wrapped.empty());
 
     return 0;
@@ -143,30 +138,31 @@ constexpr mini::int32 testMoveCtor()
 template <typename T>
 constexpr mini::int32 testMoveIteratorCtor()
 {
+    TestCounter counter;
+
     FixedQueue<T, 8> source;
-    Array<T> arr;
-    fillWrapped<T>(source, arr);
+    fillWrapped<T>(source, &counter);
 
     FixedQueue<T, 8> que(mini::MoveIterator(source.begin()), mini::MoveIterator(source.end()));
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {38, 39, 60, 61, 62, 63}, &counter) == 0);
     TEST_ENSURE(source.size() == que.size());
 
     FixedQueue<T, 8> appended;
-    appended.pushBack(makeObject<T>(5));
+    appended.pushBack(makeObject<T>(5, &counter));
     que.popFront(4);
     appended.append(mini::MoveIterator(que.begin()), mini::MoveIterator(que.end()));
     TEST_ENSURE(appended.size() == 3);
-    TEST_ENSURE(appended.first() == makeObject<T>(5));
-    TEST_ENSURE(appended[1] == arr[4]);
-    TEST_ENSURE(appended.last() == arr.last());
+    TEST_ENSURE(appended.first() == makeObject<T>(5, &counter));
+    TEST_ENSURE(appended[1] == makeObject<T>(62, &counter));
+    TEST_ENSURE(appended.last() == makeObject<T>(63, &counter));
 
     FixedQueue<T, 8> assigned;
-    assigned.pushBack(makeObject<T>(7));
+    assigned.pushBack(makeObject<T>(7, &counter));
     assigned.assign(mini::MoveIterator(appended.begin()), mini::MoveIterator(appended.end()));
     TEST_ENSURE(assigned.size() == 3);
-    TEST_ENSURE(assigned.first() == makeObject<T>(5));
-    TEST_ENSURE(assigned[1] == arr[4]);
-    TEST_ENSURE(assigned.last() == arr.last());
+    TEST_ENSURE(assigned.first() == makeObject<T>(5, &counter));
+    TEST_ENSURE(assigned[1] == makeObject<T>(62, &counter));
+    TEST_ENSURE(assigned.last() == makeObject<T>(63, &counter));
 
     return 0;
 }
@@ -174,9 +170,10 @@ constexpr mini::int32 testMoveIteratorCtor()
 template <typename T>
 constexpr mini::int32 testRangeCtor()
 {
+    TestCounter counter;
+
     FixedQueue<T, 20> que;
-    Array<T> arr;
-    fill<T, 20>(que, arr, 20);
+    fill<T, 20>(que, 20, &counter);
 
     TEST_ENSURE((FixedQueue<T, 20>(que.begin(), que.end()) == que));
     TEST_ENSURE((FixedQueue<T, 20>(que.begin(), que.begin()).empty()));
@@ -187,24 +184,23 @@ constexpr mini::int32 testRangeCtor()
 template <typename T>
 constexpr mini::int32 testInitializerListCtor()
 {
+    TestCounter counter;
+
     mini::int32 count = 0;
     InitializerList list = {
-        makeObject<T>(++count),
-        makeObject<T>(++count),
-        makeObject<T>(++count),
-        makeObject<T>(++count),
+        makeObject<T>(++count, &counter),
+        makeObject<T>(++count, &counter),
+        makeObject<T>(++count, &counter),
+        makeObject<T>(++count, &counter),
     };
 
-    TEST_ENSURE(testQueue(FixedQueue<T, 4>(list), Array<T>(list)) == 0);
+    TEST_ENSURE(testQueue(FixedQueue<T, 4>(list), {1, 2, 3, 4}, &counter) == 0);
 
     FixedQueue<T, 4> que(list);
-    Array<T> arr(list);
     TEST_ENSURE(que.full());
     que.popFront();
-    que.pushBack(makeObject<T>(++count));
-    arr.remove(0);
-    arr.pushBack(makeObject<T>(count));
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    que.pushBack(makeObject<T>(++count, &counter));
+    TEST_ENSURE(testQueue(que, {2, 3, 4, 5}, &counter) == 0);
 
     return 0;
 }
@@ -212,18 +208,16 @@ constexpr mini::int32 testInitializerListCtor()
 template <typename T>
 constexpr mini::int32 testPushBack()
 {
+    TestCounter counter;
+
     FixedQueue<T, 8> que;
-    Array<T> arr;
     mini::int32 quecount = 33;
-    mini::int32 arrcount = 33;
 
-    que.pushBack(makeObject<T>(++quecount));
-    arr.pushBack(makeObject<T>(++arrcount));
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    que.pushBack(makeObject<T>(++quecount, &counter));
+    TEST_ENSURE(testQueue(que, {34}, &counter) == 0);
 
-    que.pushBack(makeArgument<T>(++quecount));
-    arr.pushBack(makeArgument<T>(++arrcount));
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    que.pushBack(makeObject<T>(++quecount, &counter));
+    TEST_ENSURE(testQueue(que, {34, 35}, &counter) == 0);
 
     return 0;
 }
@@ -231,43 +225,36 @@ constexpr mini::int32 testPushBack()
 template <typename T>
 constexpr mini::int32 testAppend()
 {
+    TestCounter counter;
+
     FixedQueue<T, 8> que;
-    Array<T> arr;
-    fill<T, 8>(que, arr, 2);
+    fill<T, 8>(que, 2, &counter);
     FixedQueue<T, 8> source(que.begin(), que.end());
     mini::int32 count = 50;
 
     que.append(source.begin(), source.end());
-    arr.append(source.begin(), source.end());
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {34, 35, 34, 35}, &counter) == 0);
 
     InitializerList list = {
-        makeObject<T>(++count),
-        makeObject<T>(++count),
-        makeObject<T>(++count),
-        makeObject<T>(++count),
+        makeObject<T>(++count, &counter),
+        makeObject<T>(++count, &counter),
+        makeObject<T>(++count, &counter),
+        makeObject<T>(++count, &counter),
     };
 
     que.append(list);
-    arr.append(list);
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {34, 35, 34, 35, 51, 52, 53, 54}, &counter) == 0);
     TEST_ENSURE(que.full());
 
     que.popFront();
-    que.pushBack(makeObject<T>(++count));
-    arr.remove(0);
-    arr.pushBack(makeObject<T>(count));
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    que.pushBack(makeObject<T>(++count, &counter));
+    TEST_ENSURE(testQueue(que, {35, 34, 35, 51, 52, 53, 54, 55}, &counter) == 0);
 
     FixedQueue<T, 4> exact;
-    Array<T> exactArr;
     exact.append(list);
-    exactArr.append(list);
     exact.popFront();
-    exact.pushBack(makeObject<T>(++count));
-    exactArr.remove(0);
-    exactArr.pushBack(makeObject<T>(count));
-    TEST_ENSURE(testQueue(exact, exactArr) == 0);
+    exact.pushBack(makeObject<T>(++count, &counter));
+    TEST_ENSURE(testQueue(exact, {52, 53, 54, 56}, &counter) == 0);
 
     return 0;
 }
@@ -275,9 +262,10 @@ constexpr mini::int32 testAppend()
 template <typename T>
 constexpr mini::int32 testAssign()
 {
+    TestCounter counter;
+
     FixedQueue<T, 8> que;
-    Array<T> arr;
-    fill<T, 8>(que, arr, 2);
+    fill<T, 8>(que, 2, &counter);
     FixedQueue<T, 8> source(que.begin(), que.end());
     mini::int32 count = 50;
 
@@ -286,14 +274,14 @@ constexpr mini::int32 testAssign()
     TEST_ENSURE(que == source);
 
     InitializerList list = {
-        makeObject<T>(++count),
-        makeObject<T>(++count),
-        makeObject<T>(++count),
-        makeObject<T>(++count),
+        makeObject<T>(++count, &counter),
+        makeObject<T>(++count, &counter),
+        makeObject<T>(++count, &counter),
+        makeObject<T>(++count, &counter),
     };
 
     que.assign(list);
-    TEST_ENSURE(testQueue(que, Array<T>(list)) == 0);
+    TEST_ENSURE(testQueue(que, {51, 52, 53, 54}, &counter) == 0);
 
     return 0;
 }
@@ -301,31 +289,27 @@ constexpr mini::int32 testAssign()
 template <typename T>
 constexpr mini::int32 testPopFront()
 {
+    TestCounter counter;
+
     FixedQueue<T, 8> que;
-    Array<T> arr;
-    fill<T, 8>(que, arr, 8);
+    fill<T, 8>(que, 8, &counter);
     TEST_ENSURE(que.full());
 
     que.popFront();
-    arr.remove(0);
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {35, 36, 37, 38, 39, 40, 41}, &counter) == 0);
     TEST_ENSURE(!que.full());
 
     que.popFront();
-    arr.remove(0);
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {36, 37, 38, 39, 40, 41}, &counter) == 0);
 
     que.popFront(2);
-    arr.removeRange(arr.begin(), arr.begin() + 2);
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {38, 39, 40, 41}, &counter) == 0);
 
     que.clear();
-    arr.clear();
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {}, &counter) == 0);
 
-    que.pushBack(makeObject<T>(70));
-    arr.pushBack(makeObject<T>(70));
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    que.pushBack(makeObject<T>(70, &counter));
+    TEST_ENSURE(testQueue(que, {70}, &counter) == 0);
 
     return 0;
 }
@@ -333,15 +317,15 @@ constexpr mini::int32 testPopFront()
 template <typename T>
 constexpr mini::int32 testPopFirst()
 {
+    TestCounter counter;
+
     FixedQueue<T, 4> que;
-    Array<T> arr;
-    fill<T, 4>(que, arr, 4);
+    fill<T, 4>(que, 4, &counter);
 
     T popped = que.popFirst();
-    TEST_ENSURE(popped == arr.first());
+    TEST_ENSURE(popped == makeObject<T>(34, &counter));
 
-    arr.remove(0);
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {35, 36, 37}, &counter) == 0);
 
     return 0;
 }
@@ -349,13 +333,13 @@ constexpr mini::int32 testPopFirst()
 template <typename T>
 constexpr mini::int32 testClear()
 {
+    TestCounter counter;
+
     FixedQueue<T, 8> que;
-    Array<T> arr;
-    fill<T, 8>(que, arr, 6);
+    fill<T, 8>(que, 6, &counter);
 
     que.clear();
-    arr.clear();
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {}, &counter) == 0);
 
     que.clear();
     TEST_ENSURE(que.empty());
@@ -366,39 +350,36 @@ constexpr mini::int32 testClear()
 template <typename T>
 constexpr mini::int32 testCopyAssign()
 {
+    TestCounter counter;
+
     FixedQueue<T, 8> source;
-    Array<T> arr;
-    fillWrapped<T>(source, arr);
+    fillWrapped<T>(source, &counter);
 
     FixedQueue<T, 8> copied;
-    copied.pushBack(makeObject<T>(9));
+    copied.pushBack(makeObject<T>(9, &counter));
     copied = source;
-    TEST_ENSURE(testQueue(copied, arr) == 0);
-    TEST_ENSURE(testQueue(source, arr) == 0);
+    TEST_ENSURE(testQueue(copied, {38, 39, 60, 61, 62, 63}, &counter) == 0);
+    TEST_ENSURE(testQueue(source, {38, 39, 60, 61, 62, 63}, &counter) == 0);
 
     FixedQueue<T, 8> full;
-    Array<T> unused;
-    fill<T, 8>(full, unused, 8);
+    fill<T, 8>(full, 8, &counter);
     full = source;
-    TEST_ENSURE(testQueue(full, arr) == 0);
+    TEST_ENSURE(testQueue(full, {38, 39, 60, 61, 62, 63}, &counter) == 0);
 
     FixedQueue<T, 8> empty;
     full = empty;
     TEST_ENSURE(full.empty());
 
     FixedQueue<T, 8> wrappedDest;
-    Array<T> wrappedUnused;
-    fill<T, 8>(wrappedDest, wrappedUnused, 7);
+    fill<T, 8>(wrappedDest, 7, &counter);
     wrappedDest.popFront(6);
     wrappedDest = source;
-    TEST_ENSURE(testQueue(wrappedDest, arr) == 0);
+    TEST_ENSURE(testQueue(wrappedDest, {38, 39, 60, 61, 62, 63}, &counter) == 0);
 
-    wrappedDest.pushBack(makeObject<T>(80));
-    wrappedDest.pushBack(makeObject<T>(81));
-    arr.pushBack(makeObject<T>(80));
-    arr.pushBack(makeObject<T>(81));
+    wrappedDest.pushBack(makeObject<T>(80, &counter));
+    wrappedDest.pushBack(makeObject<T>(81, &counter));
     TEST_ENSURE(wrappedDest.full());
-    TEST_ENSURE(testQueue(wrappedDest, arr) == 0);
+    TEST_ENSURE(testQueue(wrappedDest, {38, 39, 60, 61, 62, 63, 80, 81}, &counter) == 0);
 
     return 0;
 }
@@ -406,26 +387,26 @@ constexpr mini::int32 testCopyAssign()
 template <typename T>
 constexpr mini::int32 testMoveAssign()
 {
+    TestCounter counter;
+
     FixedQueue<T, 8> source;
-    Array<T> arr;
-    fillWrapped<T>(source, arr);
+    fillWrapped<T>(source, &counter);
 
     FixedQueue<T, 8> moved;
     moved = mini::moveCast(source);
-    TEST_ENSURE(testQueue(moved, arr) == 0);
+    TEST_ENSURE(testQueue(moved, {38, 39, 60, 61, 62, 63}, &counter) == 0);
     TEST_ENSURE(source.empty());
 
     FixedQueue<T, 8> nonEmpty;
-    nonEmpty.pushBack(makeObject<T>(42));
+    nonEmpty.pushBack(makeObject<T>(42, &counter));
     nonEmpty = mini::moveCast(moved);
-    TEST_ENSURE(testQueue(nonEmpty, arr) == 0);
+    TEST_ENSURE(testQueue(nonEmpty, {38, 39, 60, 61, 62, 63}, &counter) == 0);
     TEST_ENSURE(moved.empty());
 
     FixedQueue<T, 8> full;
-    Array<T> unused;
-    fill<T, 8>(full, unused, 8);
+    fill<T, 8>(full, 8, &counter);
     full = mini::moveCast(nonEmpty);
-    TEST_ENSURE(testQueue(full, arr) == 0);
+    TEST_ENSURE(testQueue(full, {38, 39, 60, 61, 62, 63}, &counter) == 0);
     TEST_ENSURE(nonEmpty.empty());
 
     FixedQueue<T, 8> emptySource;
@@ -433,9 +414,9 @@ constexpr mini::int32 testMoveAssign()
     TEST_ENSURE(full.empty());
     TEST_ENSURE(emptySource.empty());
 
-    full.pushBack(makeObject<T>(43));
+    full.pushBack(makeObject<T>(43, &counter));
     TEST_ENSURE(full.size() == 1);
-    TEST_ENSURE(full.first() == makeObject<T>(43));
+    TEST_ENSURE(full.first() == makeObject<T>(43, &counter));
 
     return 0;
 }
@@ -822,15 +803,16 @@ constexpr mini::int32 testNotEqual()
 template <typename T>
 constexpr mini::int32 testSingleElementRangeKeepsSource()
 {
+    TestCounter counter;
+
     FixedQueue<T, 8> source;
-    Array<T> arr;
-    fill<T, 8>(source, arr, 4);
+    fill<T, 8>(source, 4, &counter);
 
     FixedQueue<T, 8> appended;
-    appended.pushBack(makeObject<T>(9));
+    appended.pushBack(makeObject<T>(9, &counter));
     appended.append(source.begin() + 1, source.begin() + 2);
-    TEST_ENSURE(testQueue(source, arr) == 0);
-    TEST_ENSURE(appended.size() == 2 && appended.last() == arr[1]);
+    TEST_ENSURE(testQueue(source, {34, 35, 36, 37}, &counter) == 0);
+    TEST_ENSURE(appended.size() == 2 && appended.last() == makeObject<T>(35, &counter));
 
     return 0;
 }
@@ -838,36 +820,34 @@ constexpr mini::int32 testSingleElementRangeKeepsSource()
 template <typename T>
 constexpr mini::int32 testAssignWrapped()
 {
+    TestCounter counter;
+
     FixedQueue<T, 8> source;
-    Array<T> arr;
-    fill<T, 8>(source, arr, 3);
+    fill<T, 8>(source, 3, &counter);
 
     FixedQueue<T, 8> que;
-    Array<T> unused;
-    fillWrapped<T>(que, unused);
+    fillWrapped<T>(que, &counter);
     que.assign(source.begin(), source.begin() + 2);
-    arr.removeRange(arr.begin() + 2, arr.end());
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {34, 35}, &counter) == 0);
 
     for (mini::int32 i = 0; i < 6; ++i) {
-        que.pushBack(makeObject<T>(70 + i));
-        arr.pushBack(makeObject<T>(70 + i));
+        que.pushBack(makeObject<T>(70 + i, &counter));
     }
     TEST_ENSURE(que.full());
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {34, 35, 70, 71, 72, 73, 74, 75}, &counter) == 0);
 
     InitializerList list = {
-        makeObject<T>(80),
-        makeObject<T>(81),
-        makeObject<T>(82),
+        makeObject<T>(80, &counter),
+        makeObject<T>(81, &counter),
+        makeObject<T>(82, &counter),
     };
 
     que.assign(list);
-    TEST_ENSURE(testQueue(que, Array<T>(list)) == 0);
+    TEST_ENSURE(testQueue(que, {80, 81, 82}, &counter) == 0);
 
-    que.pushBack(makeObject<T>(83));
+    que.pushBack(makeObject<T>(83, &counter));
     TEST_ENSURE(que.size() == 4);
-    TEST_ENSURE(que.last() == makeObject<T>(83));
+    TEST_ENSURE(que.last() == makeObject<T>(83, &counter));
 
     return 0;
 }
@@ -875,15 +855,16 @@ constexpr mini::int32 testAssignWrapped()
 template <typename T>
 constexpr mini::int32 testCopyAssignSelf()
 {
+    TestCounter counter;
+
     FixedQueue<T, 8> que;
-    Array<T> arr;
-    fillWrapped<T>(que, arr);
+    fillWrapped<T>(que, &counter);
 
     que = makeLvalueReference(que);
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {38, 39, 60, 61, 62, 63}, &counter) == 0);
 
     que.assign(que.begin(), que.end());
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {38, 39, 60, 61, 62, 63}, &counter) == 0);
 
     return 0;
 }
@@ -891,30 +872,28 @@ constexpr mini::int32 testCopyAssignSelf()
 template <typename T>
 constexpr mini::int32 testMoveAssignSelf()
 {
+    TestCounter counter;
+
     FixedQueue<T, 8> que;
-    Array<T> arr;
-    fillWrapped<T>(que, arr);
+    fillWrapped<T>(que, &counter);
 
     que = mini::moveCast(makeLvalueReference(que));
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    TEST_ENSURE(testQueue(que, {38, 39, 60, 61, 62, 63}, &counter) == 0);
 
     que.popFront();
-    que.pushBack(makeObject<T>(90));
-    arr.remove(0);
-    arr.pushBack(makeObject<T>(90));
-    TEST_ENSURE(testQueue(que, arr) == 0);
+    que.pushBack(makeObject<T>(90, &counter));
+    TEST_ENSURE(testQueue(que, {39, 60, 61, 62, 63, 90}, &counter) == 0);
 
     FixedQueue<T, 4> full;
-    Array<T> fullArr;
-    fill<T, 4>(full, fullArr, 4);
+    fill<T, 4>(full, 4, &counter);
     full = mini::moveCast(makeLvalueReference(full));
     TEST_ENSURE(full.full());
-    TEST_ENSURE(testQueue(full, fullArr) == 0);
+    TEST_ENSURE(testQueue(full, {34, 35, 36, 37}, &counter) == 0);
 
     FixedQueue<T, 4> empty;
     empty = mini::moveCast(makeLvalueReference(empty));
     TEST_ENSURE(empty.empty());
-    empty.pushBack(makeObject<T>(7));
+    empty.pushBack(makeObject<T>(7, &counter));
     TEST_ENSURE(empty.size() == 1);
 
     return 0;
@@ -1114,71 +1093,157 @@ constexpr mini::int32 testFullWrapped()
     return 0;
 }
 
+constexpr mini::int32 testSingleCapacity()
+{
+    FixedQueue<mini::int32, 1> que;
+    TEST_ENSURE(que.capacity() == 1);
+
+    que.pushBack(1);
+    TEST_ENSURE(que.full());
+    TEST_ENSURE(sameAs(que, {1}));
+    TEST_ENSURE(que.first() == 1 && que.last() == 1);
+
+    que.popFront();
+    TEST_ENSURE(que.empty());
+    TEST_ENSURE(que.begin() == que.end());
+
+    que.pushBack(2);
+    TEST_ENSURE(que.full());
+    TEST_ENSURE(sameAs(que, {2}));
+    TEST_ENSURE(que.first() == 2 && que.last() == 2);
+
+    TEST_ENSURE(que.popFirst() == 2);
+    TEST_ENSURE(que.empty());
+
+    que.pushBack(3);
+    que.popFront(1);
+    TEST_ENSURE(que.empty());
+
+    que.pushBack(4);
+    TEST_ENSURE(sameAs(que, {4}));
+    TEST_ENSURE(que.first() == 4 && que.last() == 4);
+
+    for (mini::int32 i = 5; i < 10; ++i) {
+        TEST_ENSURE(que.popFirst() == i - 1);
+        que.pushBack(i);
+        TEST_ENSURE(que.full());
+        TEST_ENSURE(que.first() == i);
+    }
+    TEST_ENSURE(sameAs(que, {9}));
+
+    return 0;
+}
+
+constexpr mini::int32 testSizeTypeBoundary()
+{
+    FixedQueue<mini::int32, 255> narrow;
+    for (mini::int32 i = 0; i < 255; ++i) {
+        narrow.pushBack(i);
+    }
+    TEST_ENSURE(narrow.size() == 255);
+    TEST_ENSURE(narrow.full());
+    TEST_ENSURE(narrow.first() == 0 && narrow.last() == 254);
+
+    FixedQueue<mini::int32, 256> que;
+    for (mini::int32 i = 0; i < 256; ++i) {
+        que.pushBack(i);
+    }
+    TEST_ENSURE(que.size() == 256);
+    TEST_ENSURE(que.full());
+    TEST_ENSURE(que.first() == 0);
+    TEST_ENSURE(que.last() == 255);
+    TEST_ENSURE(static_cast<mini::size_t>(que.end() - que.begin()) == 256);
+
+    for (mini::int32 i = 256; i < 512; ++i) {
+        TEST_ENSURE(que.popFirst() == i - 256);
+        que.pushBack(i);
+        TEST_ENSURE(que.full());
+    }
+    TEST_ENSURE(que.first() == 256);
+    TEST_ENSURE(que.last() == 511);
+    for (mini::size_t i = 0; i < 256; ++i) {
+        TEST_ENSURE(que[i] == 256 + static_cast<mini::int32>(i));
+    }
+
+    que.popFront(100);
+    TEST_ENSURE(que.size() == 156);
+    TEST_ENSURE(que.first() == 356);
+
+    que.popFront(156);
+    TEST_ENSURE(que.empty());
+
+    que.pushBack(1);
+    TEST_ENSURE(sameAs(que, {1}));
+
+    return 0;
+}
+
 mini::int32 testWrappedLifetime()
 {
+    TestCounter counter;
+
     {
         FixedQueue<CopyableObject, 4> que;
-        que.pushBack(1);
-        que.pushBack(2);
-        que.pushBack(3);
-        que.pushBack(4);
+        que.pushBack(1, &counter);
+        que.pushBack(2, &counter);
+        que.pushBack(3, &counter);
+        que.pushBack(4, &counter);
         que.popFront(3);
-        que.pushBack(5);
-        que.pushBack(6);
+        que.pushBack(5, &counter);
+        que.pushBack(6, &counter);
 
-        initializeCounter();
-        mini::size_t alive = aliveCount;
+        counter.reset();
+        mini::size_t alive = counter.alive;
 
         que.popFront(2);
-        TEST_ENSURE(dtor == 2);
-        TEST_ENSURE(aliveCount == alive - 2);
+        TEST_ENSURE(counter.dtor == 2);
+        TEST_ENSURE(counter.alive == alive - 2);
         TEST_ENSURE(que.size() == 1);
 
-        que.pushBack(7);
-        que.pushBack(8);
-        que.pushBack(9);
+        que.pushBack(7, &counter);
+        que.pushBack(8, &counter);
+        que.pushBack(9, &counter);
         TEST_ENSURE(que.full());
 
-        initializeCounter();
-        alive = aliveCount;
+        counter.reset();
+        alive = counter.alive;
 
         que.clear();
-        TEST_ENSURE(dtor == 4);
-        TEST_ENSURE(aliveCount == alive - 4);
+        TEST_ENSURE(counter.dtor == 4);
+        TEST_ENSURE(counter.alive == alive - 4);
         TEST_ENSURE(que.empty());
 
-        que.pushBack(10);
+        que.pushBack(10, &counter);
         TEST_ENSURE(que.size() == 1);
-        TEST_ENSURE(que.first() == CopyableObject(10));
+        TEST_ENSURE(que.first() == CopyableObject(10, &counter));
     }
-    TEST_ENSURE(violationCount == 0);
 
     return 0;
 }
 
 mini::int32 testLifetime()
 {
-    initializeCounter();
+    TestCounter counter;
     {
         FixedQueue<CopyableObject, 4> que;
-        TEST_ENSURE(ctor == 0);
+        TEST_ENSURE(counter.ctor == 0);
 
-        CopyableObject object(1);
+        CopyableObject object(1, &counter);
         que.pushBack(object);
-        TEST_ENSURE(copyCtor == 1);
+        TEST_ENSURE(counter.copyCtor == 1);
 
-        que.pushBack(CopyableObject(2));
-        que.pushBack(3);
-        TEST_ENSURE(copyCtor == 1);
+        que.pushBack(CopyableObject(2, &counter));
+        que.pushBack(3, &counter);
+        TEST_ENSURE(counter.copyCtor == 1);
 
         for (mini::int32 i = 0; i < 10; ++i) {
             CopyableObject popped = que.popFirst();
             que.pushBack(mini::moveCast(popped));
         }
-        TEST_ENSURE(copyCtor == 1);
+        TEST_ENSURE(counter.copyCtor == 1);
         TEST_ENSURE(que.size() == 3);
 
-        que.pushBack(4);
+        que.pushBack(4, &counter);
         TEST_ENSURE(que.full());
 
         FixedQueue<CopyableObject, 4> copied(que);
@@ -1194,7 +1259,7 @@ mini::int32 testLifetime()
         que.popFront();
         que.clear();
     }
-    TEST_ENSURE(ctor + copyCtor + moveCtor == dtor);
+    TEST_ENSURE(counter.ctor + counter.copyCtor + counter.moveCtor == counter.dtor);
 
     return 0;
 }
@@ -1364,12 +1429,11 @@ mini::int32 main()
     TEST_CONSTEXPR(testPopFirstWrap);
     TEST_CONSTEXPR(testPopFrontAcrossWrap);
     TEST_CONSTEXPR(testFullWrapped);
+    TEST_CONSTEXPR(testSingleCapacity);
+    TEST_CONSTEXPR(testSizeTypeBoundary);
 
     TEST_FUNCTION(testWrappedLifetime);
     TEST_FUNCTION(testLifetime);
-
-    TEST_ENSURE(aliveCount == 0);
-    TEST_ENSURE(violationCount == 0);
 
     return 0;
 }

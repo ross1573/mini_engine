@@ -1,7 +1,3 @@
-#include <chrono>
-
-#include "test_macro.h"
-
 #if PLATFORM_MACOS
 #  include <time.h>
 #  define SLEEP(x)                                         \
@@ -13,7 +9,6 @@
       }
 #elif PLATFORM_WINDOWS
 #  define WIN32_LEAN_AND_MEAN
-#  define VC_EXTRA_LEAN
 #  include <windows.h>
 #  define SLEEP(x) Sleep(x)
 #endif
@@ -40,17 +35,13 @@ int testMonotonic()
 
 int testRate()
 {
-    auto outerStart = std::chrono::steady_clock::now();
     Clock::TimePoint start = Clock::now();
     SLEEP(20);
     Clock::TimePoint end = Clock::now();
-    auto outerEnd = std::chrono::steady_clock::now();
 
-    Clock::Duration inner = end - start;
-    mini::int64 outer = std::chrono::duration_cast<std::chrono::nanoseconds>(outerEnd - outerStart).count();
-
-    TEST_ENSURE(inner >= Milliseconds(5));
-    TEST_ENSURE(inner.count() <= outer + 2000000);
+    Clock::Duration elapsed = end - start;
+    TEST_ENSURE(elapsed >= Milliseconds(5));
+    TEST_ENSURE(elapsed <= Milliseconds(1000));
 
     return 0;
 }

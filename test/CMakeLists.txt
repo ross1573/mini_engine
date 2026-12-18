@@ -37,6 +37,11 @@ PUBLIC
         test.cxx
 )
 
+target_precompile_headers(mini.test
+PUBLIC
+    include/test_macro.h
+)
+
 target_link_libraries(mini.test PUBLIC mini.core)
 
 add_subdirectory(algorithm)

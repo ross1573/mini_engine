@@ -1,5 +1,3 @@
-#include <string_view>
-
 #include "string_define.h"
 
 import mini.test;
@@ -8,13 +6,13 @@ using mini::BasicString;
 using mini::BasicStringView;
 
 template <typename T>
-constexpr bool sameAs(BasicStringView<T> view, std::basic_string_view<T> ref)
+constexpr bool sameAs(BasicStringView<T> view, T const* expected, mini::size_t size)
 {
-    if (view.size() != ref.size() || view.empty() != ref.empty()) {
+    if (view.size() != size || view.empty() != (size == 0)) {
         return false;
     }
-    for (mini::size_t i = 0; i < ref.size(); ++i) {
-        if (view[i] != ref[i] || view.at(i) != ref[i] || view.data()[i] != ref[i]) {
+    for (mini::size_t i = 0; i < size; ++i) {
+        if (view[i] != expected[i] || view.at(i) != expected[i] || view.data()[i] != expected[i]) {
             return false;
         }
     }
@@ -52,9 +50,9 @@ constexpr int testCtorPointer()
     TEST_ENSURE(BasicStringView<T>(CStr::l, 30) == CStr::l_30);
 
     TEST_ENSURE(BasicStringView<T>(CStr::s).data() == CStr::s);
-    TEST_ENSURE(sameAs(BasicStringView<T>(CStr::s), std::basic_string_view<T>(CStr::s)));
-    TEST_ENSURE(sameAs(BasicStringView<T>(CStr::l), std::basic_string_view<T>(CStr::l)));
-    TEST_ENSURE(sameAs(BasicStringView<T>(CStr::l, 5), std::basic_string_view<T>(CStr::l, 5)));
+    TEST_ENSURE(sameAs(BasicStringView<T>(CStr::s), CStr::s, 12));
+    TEST_ENSURE(sameAs(BasicStringView<T>(CStr::l), CStr::l, 34));
+    TEST_ENSURE(sameAs(BasicStringView<T>(CStr::l, 5), CStr::l, 5));
 
     return 0;
 }
@@ -87,10 +85,9 @@ template <typename T, typename CStr>
 constexpr int testFirstLast()
 {
     BasicStringView<T> view = CStr::s;
-    std::basic_string_view<T> ref = CStr::s;
 
-    TEST_ENSURE(view.first() == ref.front());
-    TEST_ENSURE(view.last() == ref.back());
+    TEST_ENSURE(view.first() == T('H'));
+    TEST_ENSURE(view.last() == T('!'));
     TEST_ENSURE(BasicStringView<T>(CStr::s_10).last() == T('l'));
 
     return 0;
@@ -100,12 +97,11 @@ template <typename T, typename CStr>
 constexpr int testIndex()
 {
     BasicStringView<T> view = CStr::s;
-    std::basic_string_view<T> ref = CStr::s;
 
     TEST_ENSURE(view[0] == T('H'));
     TEST_ENSURE(view.at(4) == T('o'));
     TEST_ENSURE(view[view.size() - 1] == T('!'));
-    TEST_ENSURE(sameAs(view, ref));
+    TEST_ENSURE(sameAs(view, CStr::s, 12));
 
     return 0;
 }
@@ -152,16 +148,15 @@ template <typename T, typename CStr>
 constexpr int testIterator()
 {
     BasicStringView<T> view = CStr::s;
-    std::basic_string_view<T> ref = CStr::s;
 
     TEST_ENSURE(static_cast<mini::size_t>(view.end() - view.begin()) == view.size());
 
     mini::size_t count = 0;
     for (T ch : view) {
-        TEST_ENSURE(ch == ref[count]);
+        TEST_ENSURE(ch == CStr::s[count]);
         ++count;
     }
-    TEST_ENSURE(count == ref.size());
+    TEST_ENSURE(count == 12);
 
     count = 0;
     for ([[maybe_unused]] T ch : BasicStringView<T>()) {
@@ -227,11 +222,10 @@ template <typename T, typename CStr>
 constexpr int testSubBack()
 {
     BasicStringView<T> sv = CStr::l;
-    std::basic_string_view<T> ref = CStr::l;
 
     BasicStringView<T> back = sv.subBack(10);
     TEST_ENSURE(back == BasicString<T>(CStr::l + sv.size() - 10));
-    TEST_ENSURE(sameAs(back, ref.substr(ref.size() - 10)));
+    TEST_ENSURE(sameAs(back, CStr::l + 24, 10));
 
     TEST_ENSURE(sv.subBack(0).empty());
     TEST_ENSURE(sv.subBack(1000) == sv);
@@ -244,15 +238,14 @@ template <typename T, typename CStr>
 constexpr int testSubView()
 {
     BasicStringView<T> sv = CStr::l;
-    std::basic_string_view<T> ref = CStr::l;
 
     TEST_ENSURE(sv.subView(0, 30) == CStr::l_30);
     TEST_ENSURE(sv.subView(sv.begin() + 10, sv.end()) == BasicString<T>(CStr::l + 10));
 
-    TEST_ENSURE(sameAs(sv.subView(6, 5), ref.substr(6, 5)));
-    TEST_ENSURE(sameAs(sv.subView(6, 1000), ref.substr(6, 1000)));
-    TEST_ENSURE(sameAs(sv.subView(sv.size() - 1, 1), ref.substr(ref.size() - 1, 1)));
-    TEST_ENSURE(sameAs(sv.subView(sv.begin() + 3, sv.begin() + 8), ref.substr(3, 5)));
+    TEST_ENSURE(sameAs(sv.subView(6, 5), CStr::l + 6, 5));
+    TEST_ENSURE(sameAs(sv.subView(6, 1000), CStr::l + 6, 28));
+    TEST_ENSURE(sameAs(sv.subView(sv.size() - 1, 1), CStr::l + 33, 1));
+    TEST_ENSURE(sameAs(sv.subView(sv.begin() + 3, sv.begin() + 8), CStr::l + 3, 5));
 
     TEST_ENSURE(sv.subView(sv.begin() + 3, sv.begin() + 3).empty());
     TEST_ENSURE(sv.subView(0, 0).empty());
@@ -392,24 +385,66 @@ template <typename T, typename CStr>
 constexpr int testNestedSubView()
 {
     BasicStringView<T> view = CStr::l;
-    std::basic_string_view<T> ref = CStr::l;
 
     BasicStringView<T> inner = view.subView(6, 20).subView(2, 5);
     TEST_ENSURE(inner.data() == CStr::l + 8);
-    TEST_ENSURE(sameAs(inner, ref.substr(6, 20).substr(2, 5)));
+    TEST_ENSURE(sameAs(inner, CStr::l + 8, 5));
 
     BasicStringView<T> fromIter = inner.subView(inner.begin() + 1, inner.end());
     TEST_ENSURE(fromIter.data() == CStr::l + 9);
-    TEST_ENSURE(sameAs(fromIter, ref.substr(9, 4)));
+    TEST_ENSURE(sameAs(fromIter, CStr::l + 9, 4));
 
-    TEST_ENSURE(sameAs(view.subBack(10).subFront(4), ref.substr(ref.size() - 10, 4)));
-    TEST_ENSURE(sameAs(view.subFront(10).subBack(4), ref.substr(6, 4)));
+    TEST_ENSURE(sameAs(view.subBack(10).subFront(4), CStr::l + 24, 4));
+    TEST_ENSURE(sameAs(view.subFront(10).subBack(4), CStr::l + 6, 4));
 
     T buffer[4] = {T('x'), T('x'), T('x'), T('x')};
     inner.copy(buffer, inner.begin() + 1, inner.begin() + 3);
     TEST_ENSURE(buffer[0] == CStr::l[9]);
     TEST_ENSURE(buffer[1] == CStr::l[10]);
     TEST_ENSURE(buffer[2] == T('x'));
+
+    return 0;
+}
+
+template <typename T, typename CStr>
+constexpr int testSubViewAtEnd()
+{
+    BasicStringView<T> view = CStr::s;
+
+    BasicStringView<T> tail = view.subView(view.size(), 0);
+    TEST_ENSURE(tail.empty());
+    TEST_ENSURE(tail.data() == CStr::s + 12);
+
+    BasicStringView<T> clamped = view.subView(view.size(), 5);
+    TEST_ENSURE(clamped.empty());
+    TEST_ENSURE(clamped.data() == CStr::s + 12);
+
+    BasicStringView<T> iterTail = view.subView(view.end(), view.end());
+    TEST_ENSURE(iterTail.empty());
+    TEST_ENSURE(iterTail.data() == CStr::s + 12);
+
+    TEST_ENSURE(BasicStringView<T>().subView(0, 0).empty());
+
+    return 0;
+}
+
+template <typename T, typename CStr>
+constexpr int testCopyAtEnd()
+{
+    BasicStringView<T> view = CStr::s;
+    T buffer[3] = {T('x'), T('x'), T('x')};
+
+    view.copy(buffer, view.size(), 2);
+    TEST_ENSURE(buffer[0] == T('x') && buffer[1] == T('x') && buffer[2] == T('x'));
+
+    view.copy(buffer, view.size(), 0);
+    TEST_ENSURE(buffer[0] == T('x') && buffer[1] == T('x') && buffer[2] == T('x'));
+
+    view.copy(buffer, view.end(), view.end());
+    TEST_ENSURE(buffer[0] == T('x') && buffer[1] == T('x') && buffer[2] == T('x'));
+
+    BasicStringView<T>().copy(buffer, 0, 3);
+    TEST_ENSURE(buffer[0] == T('x') && buffer[1] == T('x') && buffer[2] == T('x'));
 
     return 0;
 }
@@ -563,6 +598,18 @@ int main()
     TEST_STRING(testNestedSubView, mini::char8);
     TEST_STRING(testNestedSubView, mini::char16);
     TEST_STRING(testNestedSubView, mini::char32);
+
+    TEST_STRING(testSubViewAtEnd, char);
+    TEST_STRING(testSubViewAtEnd, mini::wchar);
+    TEST_STRING(testSubViewAtEnd, mini::char8);
+    TEST_STRING(testSubViewAtEnd, mini::char16);
+    TEST_STRING(testSubViewAtEnd, mini::char32);
+
+    TEST_STRING(testCopyAtEnd, char);
+    TEST_STRING(testCopyAtEnd, mini::wchar);
+    TEST_STRING(testCopyAtEnd, mini::char8);
+    TEST_STRING(testCopyAtEnd, mini::char16);
+    TEST_STRING(testCopyAtEnd, mini::char32);
 
     TEST_CONSTEXPR(testCrossType);
     TEST_CONSTEXPR(testCrossTypeStringLike);

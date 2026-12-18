@@ -1,7 +1,3 @@
-#include <bit>
-
-#include "test_macro.h"
-
 import mini.test;
 
 using mini::bit::bitCast;
@@ -53,10 +49,74 @@ constexpr T pattern(mini::int32 index)
 
 constexpr mini::int32 patternCount = 11;
 
-template <typename T, typename FuncT, typename RefFuncT>
-constexpr bool matches(FuncT func, RefFuncT ref)
+template <typename T>
+constexpr bool bitAt(T num, mini::int32 index)
 {
-    auto matches = [&](T num) { return func(num) == static_cast<mini::uint32>(ref(num)); };
+    return static_cast<T>(static_cast<T>(num >> index) & T(1)) != T(0);
+}
+
+template <typename T>
+constexpr mini::int32 expectedCount(T num, bool fromLeft, bool value)
+{
+    constexpr mini::int32 digits = digitsOf<T>();
+
+    mini::int32 count = 0;
+    while (count < digits && bitAt(num, fromLeft ? digits - 1 - count : count) == value) {
+        ++count;
+    }
+
+    return count;
+}
+
+template <typename T>
+constexpr mini::int32 normalizedShift(mini::int32 shift)
+{
+    constexpr mini::int32 digits = digitsOf<T>();
+
+    mini::int32 amount = shift % digits;
+    if (amount < 0) {
+        amount += digits;
+    }
+
+    return amount;
+}
+
+template <typename T>
+constexpr T expectedRotateLeft(T num, mini::int32 shift)
+{
+    constexpr mini::int32 digits = digitsOf<T>();
+    mini::int32 amount = normalizedShift<T>(shift);
+
+    T result = 0;
+    for (mini::int32 i = 0; i < digits; ++i) {
+        if (bitAt(num, i)) {
+            result = static_cast<T>(result | static_cast<T>(T(1) << ((i + amount) % digits)));
+        }
+    }
+
+    return result;
+}
+
+template <typename T>
+constexpr T expectedRotateRight(T num, mini::int32 shift)
+{
+    constexpr mini::int32 digits = digitsOf<T>();
+    mini::int32 amount = normalizedShift<T>(shift);
+
+    T result = 0;
+    for (mini::int32 i = 0; i < digits; ++i) {
+        if (bitAt(num, i)) {
+            result = static_cast<T>(result | static_cast<T>(T(1) << ((i + digits - amount) % digits)));
+        }
+    }
+
+    return result;
+}
+
+template <typename T, typename FuncT>
+constexpr bool matches(FuncT func, bool fromLeft, bool value)
+{
+    auto matches = [&](T num) { return func(num) == static_cast<mini::uint32>(expectedCount(num, fromLeft, value)); };
 
     for (mini::int32 i = 0; i < 256; ++i) {
         if (!matches(static_cast<T>(i))) {
@@ -95,11 +155,11 @@ constexpr int testRotateLeft()
     for (mini::int32 count = 0; count < patternCount; ++count) {
         T num = pattern<T>(count);
         for (mini::int32 i = -2 * digits; i <= 2 * digits; ++i) {
-            TEST_ENSURE(rotateLeft(num, i) == std::rotl(num, i));
+            TEST_ENSURE(rotateLeft(num, i) == expectedRotateLeft(num, i));
         }
 
-        TEST_ENSURE(rotateLeft(num, int32Max) == std::rotl(num, int32Max));
-        TEST_ENSURE(rotateLeft(num, int32Min) == std::rotl(num, int32Min));
+        TEST_ENSURE(rotateLeft(num, int32Max) == expectedRotateLeft(num, int32Max));
+        TEST_ENSURE(rotateLeft(num, int32Min) == expectedRotateLeft(num, int32Min));
     }
 
     return 0;
@@ -113,11 +173,11 @@ constexpr int testRotateRight()
     for (mini::int32 count = 0; count < patternCount; ++count) {
         T num = pattern<T>(count);
         for (mini::int32 i = -2 * digits; i <= 2 * digits; ++i) {
-            TEST_ENSURE(rotateRight(num, i) == std::rotr(num, i));
+            TEST_ENSURE(rotateRight(num, i) == expectedRotateRight(num, i));
         }
 
-        TEST_ENSURE(rotateRight(num, int32Max) == std::rotr(num, int32Max));
-        TEST_ENSURE(rotateRight(num, int32Min) == std::rotr(num, int32Min));
+        TEST_ENSURE(rotateRight(num, int32Max) == expectedRotateRight(num, int32Max));
+        TEST_ENSURE(rotateRight(num, int32Min) == expectedRotateRight(num, int32Min));
     }
 
     return 0;
@@ -126,7 +186,7 @@ constexpr int testRotateRight()
 template <typename T>
 constexpr int testCountLeftZero()
 {
-    TEST_ENSURE(matches<T>([](T num) { return countLeftZero(num); }, [](T num) { return std::countl_zero(num); }));
+    TEST_ENSURE(matches<T>([](T num) { return countLeftZero(num); }, true, false));
 
     return 0;
 }
@@ -134,7 +194,7 @@ constexpr int testCountLeftZero()
 template <typename T>
 constexpr int testCountLeftOne()
 {
-    TEST_ENSURE(matches<T>([](T num) { return countLeftOne(num); }, [](T num) { return std::countl_one(num); }));
+    TEST_ENSURE(matches<T>([](T num) { return countLeftOne(num); }, true, true));
 
     return 0;
 }
@@ -142,7 +202,7 @@ constexpr int testCountLeftOne()
 template <typename T>
 constexpr int testCountRightZero()
 {
-    TEST_ENSURE(matches<T>([](T num) { return countRightZero(num); }, [](T num) { return std::countr_zero(num); }));
+    TEST_ENSURE(matches<T>([](T num) { return countRightZero(num); }, false, false));
 
     return 0;
 }
@@ -150,28 +210,53 @@ constexpr int testCountRightZero()
 template <typename T>
 constexpr int testCountRightOne()
 {
-    TEST_ENSURE(matches<T>([](T num) { return countRightOne(num); }, [](T num) { return std::countr_one(num); }));
+    TEST_ENSURE(matches<T>([](T num) { return countRightOne(num); }, false, true));
 
     return 0;
 }
 
 constexpr int testBitCast()
 {
-    TEST_ENSURE(bitCast<mini::uint32>(1.f) == 0x3F800000u);
     TEST_ENSURE(bitCast<mini::uint32>(-2.5f) == 0xC0200000u);
-    TEST_ENSURE(bitCast<float>(0x3F800000u) == 1.f);
-    TEST_ENSURE(bitCast<mini::uint64>(1.0) == 0x3FF0000000000000ull);
     TEST_ENSURE(bitCast<double>(0xC004000000000000ull) == -2.5);
 
-    float floats[] = {0.f, -0.f, 1.f, -1.5f, 3.14159f, 1e-30f, 6.5e30f};
-    for (float f : floats) {
-        TEST_ENSURE(bitCast<mini::uint32>(f) == std::bit_cast<mini::uint32>(f));
+    struct FloatBits {
+        float value;
+        mini::uint32 bits;
+    };
+
+    FloatBits floats[] = {
+        {     0.f, 0x00000000u},
+        {    -0.f, 0x80000000u},
+        {     1.f, 0x3F800000u},
+        {   -1.5f, 0xBFC00000u},
+        {3.14159f, 0x40490FD0u},
+        {  1e-30f, 0x0DA24260u},
+        { 6.5e30f, 0x72A41544u},
+    };
+    for (FloatBits entry : floats) {
+        float f = entry.value;
+        TEST_ENSURE(bitCast<mini::uint32>(f) == entry.bits);
         TEST_ENSURE(bitCast<float>(bitCast<mini::uint32>(f)) == f);
     }
 
-    double doubles[] = {0.0, -0.0, 1.0, -1.5, 3.141592653589793, 1e-300, 6.5e300};
-    for (double d : doubles) {
-        TEST_ENSURE(bitCast<mini::uint64>(d) == std::bit_cast<mini::uint64>(d));
+    struct DoubleBits {
+        double value;
+        mini::uint64 bits;
+    };
+
+    DoubleBits doubles[] = {
+        {              0.0, 0x0000000000000000ull},
+        {             -0.0, 0x8000000000000000ull},
+        {              1.0, 0x3FF0000000000000ull},
+        {             -1.5, 0xBFF8000000000000ull},
+        {3.141592653589793, 0x400921FB54442D18ull},
+        {           1e-300, 0x01A56E1FC2F8F359ull},
+        {          6.5e300, 0x7E6369712E805F8Eull},
+    };
+    for (DoubleBits entry : doubles) {
+        double d = entry.value;
+        TEST_ENSURE(bitCast<mini::uint64>(d) == entry.bits);
         TEST_ENSURE(bitCast<double>(bitCast<mini::uint64>(d)) == d);
     }
 
@@ -181,7 +266,9 @@ constexpr int testBitCast()
         TEST_ENSURE(bitCast<mini::uint32>(bitCast<float>(u32)) == u32);
         TEST_ENSURE(bitCast<mini::uint64>(bitCast<double>(u64)) == u64);
         TEST_ENSURE(bitCast<mini::uint32>(bitCast<mini::int32>(u32)) == u32);
-        TEST_ENSURE(bitCast<mini::int64>(u64) == std::bit_cast<mini::int64>(u64));
+        mini::int64 s64 =
+            u64 >= 0x8000000000000000ull ? -static_cast<mini::int64>(~u64) - 1 : static_cast<mini::int64>(u64);
+        TEST_ENSURE(bitCast<mini::int64>(u64) == s64);
     }
 
     TEST_ENSURE(bitCast<mini::int32>(0xFFFFFFFFu) == -1);
@@ -197,31 +284,55 @@ int main()
     TEST_CONSTEXPR_TEMPLATE(testRotateLeft, mini::uint16);
     TEST_CONSTEXPR_TEMPLATE(testRotateLeft, mini::uint32);
     TEST_CONSTEXPR_TEMPLATE(testRotateLeft, mini::uint64);
+    TEST_CONSTEXPR_TEMPLATE(testRotateLeft, unsigned long);
+    TEST_CONSTEXPR_TEMPLATE(testRotateLeft, mini::char8);
+    TEST_CONSTEXPR_TEMPLATE(testRotateLeft, mini::char16);
+    TEST_CONSTEXPR_TEMPLATE(testRotateLeft, mini::char32);
 
     TEST_CONSTEXPR_TEMPLATE(testRotateRight, mini::uint8);
     TEST_CONSTEXPR_TEMPLATE(testRotateRight, mini::uint16);
     TEST_CONSTEXPR_TEMPLATE(testRotateRight, mini::uint32);
     TEST_CONSTEXPR_TEMPLATE(testRotateRight, mini::uint64);
+    TEST_CONSTEXPR_TEMPLATE(testRotateRight, unsigned long);
+    TEST_CONSTEXPR_TEMPLATE(testRotateRight, mini::char8);
+    TEST_CONSTEXPR_TEMPLATE(testRotateRight, mini::char16);
+    TEST_CONSTEXPR_TEMPLATE(testRotateRight, mini::char32);
 
     TEST_CONSTEXPR_TEMPLATE(testCountLeftZero, mini::uint8);
     TEST_CONSTEXPR_TEMPLATE(testCountLeftZero, mini::uint16);
     TEST_CONSTEXPR_TEMPLATE(testCountLeftZero, mini::uint32);
     TEST_CONSTEXPR_TEMPLATE(testCountLeftZero, mini::uint64);
+    TEST_CONSTEXPR_TEMPLATE(testCountLeftZero, unsigned long);
+    TEST_CONSTEXPR_TEMPLATE(testCountLeftZero, mini::char8);
+    TEST_CONSTEXPR_TEMPLATE(testCountLeftZero, mini::char16);
+    TEST_CONSTEXPR_TEMPLATE(testCountLeftZero, mini::char32);
 
     TEST_CONSTEXPR_TEMPLATE(testCountLeftOne, mini::uint8);
     TEST_CONSTEXPR_TEMPLATE(testCountLeftOne, mini::uint16);
     TEST_CONSTEXPR_TEMPLATE(testCountLeftOne, mini::uint32);
     TEST_CONSTEXPR_TEMPLATE(testCountLeftOne, mini::uint64);
+    TEST_CONSTEXPR_TEMPLATE(testCountLeftOne, unsigned long);
+    TEST_CONSTEXPR_TEMPLATE(testCountLeftOne, mini::char8);
+    TEST_CONSTEXPR_TEMPLATE(testCountLeftOne, mini::char16);
+    TEST_CONSTEXPR_TEMPLATE(testCountLeftOne, mini::char32);
 
     TEST_CONSTEXPR_TEMPLATE(testCountRightZero, mini::uint8);
     TEST_CONSTEXPR_TEMPLATE(testCountRightZero, mini::uint16);
     TEST_CONSTEXPR_TEMPLATE(testCountRightZero, mini::uint32);
     TEST_CONSTEXPR_TEMPLATE(testCountRightZero, mini::uint64);
+    TEST_CONSTEXPR_TEMPLATE(testCountRightZero, unsigned long);
+    TEST_CONSTEXPR_TEMPLATE(testCountRightZero, mini::char8);
+    TEST_CONSTEXPR_TEMPLATE(testCountRightZero, mini::char16);
+    TEST_CONSTEXPR_TEMPLATE(testCountRightZero, mini::char32);
 
     TEST_CONSTEXPR_TEMPLATE(testCountRightOne, mini::uint8);
     TEST_CONSTEXPR_TEMPLATE(testCountRightOne, mini::uint16);
     TEST_CONSTEXPR_TEMPLATE(testCountRightOne, mini::uint32);
     TEST_CONSTEXPR_TEMPLATE(testCountRightOne, mini::uint64);
+    TEST_CONSTEXPR_TEMPLATE(testCountRightOne, unsigned long);
+    TEST_CONSTEXPR_TEMPLATE(testCountRightOne, mini::char8);
+    TEST_CONSTEXPR_TEMPLATE(testCountRightOne, mini::char16);
+    TEST_CONSTEXPR_TEMPLATE(testCountRightOne, mini::char32);
 
     TEST_CONSTEXPR(testBitCast);
 

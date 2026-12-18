@@ -1,5 +1,3 @@
-#include "test_macro.h"
-
 import mini.test;
 
 using View = mini::ArrayView<mini::int32>;
@@ -94,10 +92,28 @@ constexpr T makeValue(mini::int32 value)
 }
 
 template <typename T>
+constexpr T makeValue(mini::int32 value, TestCounter* counter)
+{
+    if constexpr (mini::SameAsT<T, View>) {
+        return View(viewPool, static_cast<mini::size_t>(value));
+    } else {
+        return makeObject<T>(value, counter);
+    }
+}
+
+template <typename T>
 constexpr Range<T, 4> makeRange(mini::int32 a, mini::int32 b, mini::int32 c, mini::int32 d)
 {
     return Range<T, 4>{
         {makeValue<T>(a), makeValue<T>(b), makeValue<T>(c), makeValue<T>(d)}
+    };
+}
+
+template <typename T>
+constexpr Range<T, 4> makeRange(mini::int32 a, mini::int32 b, mini::int32 c, mini::int32 d, TestCounter* counter)
+{
+    return Range<T, 4>{
+        {makeValue<T>(a, counter), makeValue<T>(b, counter), makeValue<T>(c, counter), makeValue<T>(d, counter)}
     };
 }
 
@@ -114,38 +130,34 @@ concept MoveRangeT = requires(T dest, U src) { mini::moveRange(dest, src, src); 
 template <typename T>
 [[no_inline]] constexpr mini::int32 testCopyRange()
 {
-    TEST_ENSURE((CopyRangeT<ForwardIter<T>, ForwardIter<T>>));
+    TestCounter counter;
 
-    if constexpr (CopyRangeT<ForwardIter<T>, ForwardIter<T>>) {
-        Range<T, 4> src = makeRange<T>(1, 2, 3, 4);
-        Range<T, 4> dest = makeRange<T>(0, 0, 0, 0);
+    static_assert(CopyRangeT<ForwardIter<T>, ForwardIter<T>>);
 
-        mini::copyRange(dest.begin(), src.begin(), src.end());
-        for (mini::int32 i = 0; i < 4; ++i) {
-            TEST_ENSURE(dest.data[i] == makeValue<T>(i + 1));
-            TEST_ENSURE(src.data[i] == makeValue<T>(i + 1));
-        }
+    Range<T, 4> src = makeRange<T>(1, 2, 3, 4, &counter);
+    Range<T, 4> dest = makeRange<T>(0, 0, 0, 0, &counter);
 
-        mini::copyRange(dest.at(1), src.at(2), src.end());
-        TEST_ENSURE(dest.data[0] == makeValue<T>(1));
-        TEST_ENSURE(dest.data[1] == makeValue<T>(3));
-        TEST_ENSURE(dest.data[2] == makeValue<T>(4));
-        TEST_ENSURE(dest.data[3] == makeValue<T>(4));
-
-        mini::copyRange(dest.begin(), src.begin(), src.begin());
-        TEST_ENSURE(dest.data[0] == makeValue<T>(1));
-
-        Range<T, 4> data = makeRange<T>(1, 2, 3, 4);
-        mini::copyRange(data.begin(), data.at(1), data.end());
-        TEST_ENSURE(data.data[0] == makeValue<T>(2));
-        TEST_ENSURE(data.data[1] == makeValue<T>(3));
-        TEST_ENSURE(data.data[2] == makeValue<T>(4));
-        TEST_ENSURE(data.data[3] == makeValue<T>(4));
+    mini::copyRange(dest.begin(), src.begin(), src.end());
+    for (mini::int32 i = 0; i < 4; ++i) {
+        TEST_ENSURE(dest.data[i] == makeValue<T>(i + 1, &counter));
+        TEST_ENSURE(src.data[i] == makeValue<T>(i + 1, &counter));
     }
 
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
-    }
+    mini::copyRange(dest.at(1), src.at(2), src.end());
+    TEST_ENSURE(dest.data[0] == makeValue<T>(1, &counter));
+    TEST_ENSURE(dest.data[1] == makeValue<T>(3, &counter));
+    TEST_ENSURE(dest.data[2] == makeValue<T>(4, &counter));
+    TEST_ENSURE(dest.data[3] == makeValue<T>(4, &counter));
+
+    mini::copyRange(dest.begin(), src.begin(), src.begin());
+    TEST_ENSURE(dest.data[0] == makeValue<T>(1, &counter));
+
+    Range<T, 4> data = makeRange<T>(1, 2, 3, 4, &counter);
+    mini::copyRange(data.begin(), data.at(1), data.end());
+    TEST_ENSURE(data.data[0] == makeValue<T>(2, &counter));
+    TEST_ENSURE(data.data[1] == makeValue<T>(3, &counter));
+    TEST_ENSURE(data.data[2] == makeValue<T>(4, &counter));
+    TEST_ENSURE(data.data[3] == makeValue<T>(4, &counter));
 
     return 0;
 }
@@ -153,35 +165,31 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testMoveRange()
 {
-    TEST_ENSURE((MoveRangeT<ForwardIter<T>, ForwardIter<T>>));
+    TestCounter counter;
 
-    if constexpr (MoveRangeT<ForwardIter<T>, ForwardIter<T>>) {
-        Range<T, 4> src = makeRange<T>(1, 2, 3, 4);
-        Range<T, 4> dest = makeRange<T>(0, 0, 0, 0);
+    static_assert(MoveRangeT<ForwardIter<T>, ForwardIter<T>>);
 
-        mini::moveRange(dest.begin(), src.begin(), src.at(3));
-        TEST_ENSURE(dest.data[0] == makeValue<T>(1));
-        TEST_ENSURE(dest.data[1] == makeValue<T>(2));
-        TEST_ENSURE(dest.data[2] == makeValue<T>(3));
-        TEST_ENSURE(dest.data[3] == makeValue<T>(0));
-        if constexpr (TestObjectT<T>) {
-            TEST_ENSURE(src.data[0].resource() == nullptr);
-            TEST_ENSURE(src.data[2].resource() == nullptr);
-            TEST_ENSURE(src.data[3] == makeValue<T>(4));
-        }
+    Range<T, 4> src = makeRange<T>(1, 2, 3, 4, &counter);
+    Range<T, 4> dest = makeRange<T>(0, 0, 0, 0, &counter);
 
-        Range<T, 4> data = makeRange<T>(1, 2, 3, 4);
-        mini::moveRange(data.begin(), data.at(1), data.end());
-        TEST_ENSURE(data.data[0] == makeValue<T>(2));
-        TEST_ENSURE(data.data[1] == makeValue<T>(3));
-        TEST_ENSURE(data.data[2] == makeValue<T>(4));
-        if constexpr (TestObjectT<T>) {
-            TEST_ENSURE(data.data[3].resource() == nullptr);
-        }
+    mini::moveRange(dest.begin(), src.begin(), src.at(3));
+    TEST_ENSURE(dest.data[0] == makeValue<T>(1, &counter));
+    TEST_ENSURE(dest.data[1] == makeValue<T>(2, &counter));
+    TEST_ENSURE(dest.data[2] == makeValue<T>(3, &counter));
+    TEST_ENSURE(dest.data[3] == makeValue<T>(0, &counter));
+    if constexpr (TestObjectT<T>) {
+        TEST_ENSURE(src.data[0].resource() == nullptr);
+        TEST_ENSURE(src.data[2].resource() == nullptr);
+        TEST_ENSURE(src.data[3] == makeValue<T>(4, &counter));
     }
 
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
+    Range<T, 4> data = makeRange<T>(1, 2, 3, 4, &counter);
+    mini::moveRange(data.begin(), data.at(1), data.end());
+    TEST_ENSURE(data.data[0] == makeValue<T>(2, &counter));
+    TEST_ENSURE(data.data[1] == makeValue<T>(3, &counter));
+    TEST_ENSURE(data.data[2] == makeValue<T>(4, &counter));
+    if constexpr (TestObjectT<T>) {
+        TEST_ENSURE(data.data[3].resource() == nullptr);
     }
 
     return 0;
@@ -190,9 +198,11 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testEqualRange()
 {
-    Range<T, 4> lhs = makeRange<T>(1, 2, 3, 4);
-    Range<T, 4> rhs = makeRange<T>(1, 2, 3, 4);
-    Range<T, 4> other = makeRange<T>(1, 2, 3, 5);
+    TestCounter counter;
+
+    Range<T, 4> lhs = makeRange<T>(1, 2, 3, 4, &counter);
+    Range<T, 4> rhs = makeRange<T>(1, 2, 3, 4, &counter);
+    Range<T, 4> other = makeRange<T>(1, 2, 3, 5, &counter);
 
     TEST_ENSURE(mini::equalRange(lhs.begin(), lhs.end(), rhs.begin(), rhs.end()));
     TEST_ENSURE(!mini::equalRange(lhs.begin(), lhs.end(), other.begin(), other.end()));
@@ -207,21 +217,23 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testFillRange()
 {
-    Range<T, 4> data = makeRange<T>(1, 2, 3, 4);
+    TestCounter counter;
 
-    mini::fillRange(data.begin(), data.end(), makeValue<T>(7));
+    Range<T, 4> data = makeRange<T>(1, 2, 3, 4, &counter);
+
+    mini::fillRange(data.begin(), data.end(), makeValue<T>(7, &counter));
     for (T const& element : data.data) {
-        TEST_ENSURE(element == makeValue<T>(7));
+        TEST_ENSURE(element == makeValue<T>(7, &counter));
     }
 
-    mini::fillRange(data.at(1), data.at(3), makeValue<T>(5));
-    TEST_ENSURE(data.data[0] == makeValue<T>(7));
-    TEST_ENSURE(data.data[1] == makeValue<T>(5));
-    TEST_ENSURE(data.data[2] == makeValue<T>(5));
-    TEST_ENSURE(data.data[3] == makeValue<T>(7));
+    mini::fillRange(data.at(1), data.at(3), makeValue<T>(5, &counter));
+    TEST_ENSURE(data.data[0] == makeValue<T>(7, &counter));
+    TEST_ENSURE(data.data[1] == makeValue<T>(5, &counter));
+    TEST_ENSURE(data.data[2] == makeValue<T>(5, &counter));
+    TEST_ENSURE(data.data[3] == makeValue<T>(7, &counter));
 
-    mini::fillRange(data.begin(), data.begin(), makeValue<T>(1));
-    TEST_ENSURE(data.data[0] == makeValue<T>(7));
+    mini::fillRange(data.begin(), data.begin(), makeValue<T>(1, &counter));
+    TEST_ENSURE(data.data[0] == makeValue<T>(7, &counter));
 
     return 0;
 }
@@ -229,13 +241,15 @@ template <typename T>
 template <typename T>
 [[no_inline]] constexpr mini::int32 testFind()
 {
-    Range<T, 4> data = makeRange<T>(1, 2, 3, 2);
+    TestCounter counter;
 
-    TEST_ENSURE(mini::find(data.begin(), data.end(), makeValue<T>(1)) == data.begin());
-    TEST_ENSURE(mini::find(data.begin(), data.end(), makeValue<T>(2)) == data.at(1));
-    TEST_ENSURE(mini::find(data.at(2), data.end(), makeValue<T>(2)) == data.at(3));
-    TEST_ENSURE(mini::find(data.begin(), data.end(), makeValue<T>(5)) == data.end());
-    TEST_ENSURE(mini::find(data.begin(), data.begin(), makeValue<T>(1)) == data.begin());
+    Range<T, 4> data = makeRange<T>(1, 2, 3, 2, &counter);
+
+    TEST_ENSURE(mini::find(data.begin(), data.end(), makeValue<T>(1, &counter)) == data.begin());
+    TEST_ENSURE(mini::find(data.begin(), data.end(), makeValue<T>(2, &counter)) == data.at(1));
+    TEST_ENSURE(mini::find(data.at(2), data.end(), makeValue<T>(2, &counter)) == data.at(3));
+    TEST_ENSURE(mini::find(data.begin(), data.end(), makeValue<T>(5, &counter)) == data.end());
+    TEST_ENSURE(mini::find(data.begin(), data.begin(), makeValue<T>(1, &counter)) == data.begin());
 
     return 0;
 }
@@ -334,17 +348,16 @@ template <typename T>
 
 [[no_inline]] constexpr mini::int32 testFindIfObject()
 {
-    Range<MoveOnlyObject, 4> data = makeRange<MoveOnlyObject>(1, 2, 3, 4);
+    TestCounter counter;
+
+    Range<MoveOnlyObject, 4> data = makeRange<MoveOnlyObject>(1, 2, 3, 4, &counter);
 
     auto pred = [](MoveOnlyObject const& value) { return value.value() == 3; };
     TEST_ENSURE(mini::findIf(data.begin(), data.end(), pred) == data.at(2));
-    TEST_ENSURE(mini::findIfNot(data.begin(), data.end(), [](MoveOnlyObject const& value) {
-                    return value.value() < 3;
-                }) == data.at(2));
-
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
-    }
+    TEST_ENSURE(mini::findIfNot(
+                    data.begin(),
+                    data.end(),
+                    [](MoveOnlyObject const& value) { return value.value() < 3; }) == data.at(2));
 
     return 0;
 }
@@ -379,9 +392,6 @@ int main()
     TEST_CONSTEXPR(testFindIf);
     TEST_CONSTEXPR(testFindIfCalls);
     TEST_CONSTEXPR(testFindIfObject);
-
-    TEST_ENSURE(aliveCount == 0);
-    TEST_ENSURE(violationCount == 0);
 
     return 0;
 }

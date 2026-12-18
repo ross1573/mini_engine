@@ -1,5 +1,3 @@
-#include "test_macro.h"
-
 import mini.test;
 
 template <typename T>
@@ -28,10 +26,6 @@ template <typename T>
     TEST_ENSURE(!mini::memory::equalRange(clhs, cother, cother + 3));
     TEST_ENSURE(mini::memory::equalRange(clhs, cother, cother + 2));
     TEST_ENSURE(mini::memory::equalRange(clhs, crhs, crhs));
-
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
-    }
 
     return 0;
 }
@@ -64,10 +58,6 @@ template <typename T>
     TEST_ENSURE(!mini::memory::equalRange(clhs, clhs + 3, crhs, crhs + 2));
     TEST_ENSURE(!mini::memory::equalRange(clhs, clhs + 2, crhs, crhs + 3));
     TEST_ENSURE(mini::memory::equalRange(clhs, clhs, crhs, crhs));
-
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
-    }
 
     return 0;
 }

@@ -1,5 +1,3 @@
-#include "test_macro.h"
-
 import mini.test;
 
 using mini::CircularIterator;
@@ -46,39 +44,37 @@ public:
 template <typename T>
 [[no_inline]] constexpr mini::int32 testSubscript()
 {
+    TestCounter counter;
+
     T buffer[] = {
-        makeObject<T>(3),
-        makeObject<T>(4),
-        makeObject<T>(9),
-        makeObject<T>(1),
-        makeObject<T>(2),
+        makeObject<T>(3, &counter),
+        makeObject<T>(4, &counter),
+        makeObject<T>(9, &counter),
+        makeObject<T>(1, &counter),
+        makeObject<T>(2, &counter),
     };
     MockCircular<T> circular(buffer, 5, 3, 4);
 
     typename MockCircular<T>::Iterator iter = circular.begin();
-    TEST_ENSURE(iter[0] == makeObject<T>(1));
-    TEST_ENSURE(iter[1] == makeObject<T>(2));
-    TEST_ENSURE(iter[2] == makeObject<T>(3));
-    TEST_ENSURE(iter[3] == makeObject<T>(4));
+    TEST_ENSURE(iter[0] == makeObject<T>(1, &counter));
+    TEST_ENSURE(iter[1] == makeObject<T>(2, &counter));
+    TEST_ENSURE(iter[2] == makeObject<T>(3, &counter));
+    TEST_ENSURE(iter[3] == makeObject<T>(4, &counter));
     TEST_ENSURE(&iter[2] == buffer);
     TEST_ENSURE(&iter[3] == buffer + 1);
 
     typename MockCircular<T>::Iterator last = circular.at(3);
-    TEST_ENSURE(last[-1] == makeObject<T>(3));
-    TEST_ENSURE(last[-3] == makeObject<T>(1));
+    TEST_ENSURE(last[-1] == makeObject<T>(3, &counter));
+    TEST_ENSURE(last[-3] == makeObject<T>(1, &counter));
     TEST_ENSURE(&last[-2] == buffer + 4);
 
-    iter[2] = makeObject<T>(6);
-    TEST_ENSURE(buffer[0] == makeObject<T>(6));
+    iter[2] = makeObject<T>(6, &counter);
+    TEST_ENSURE(buffer[0] == makeObject<T>(6, &counter));
 
     MockCircular<T> const& constCircular = circular;
     typename MockCircular<T>::ConstIterator citer = constCircular.begin();
-    TEST_ENSURE(citer[2] == makeObject<T>(6));
+    TEST_ENSURE(citer[2] == makeObject<T>(6, &counter));
     TEST_ENSURE(&citer[3] == buffer + 1);
-
-    if !consteval {
-        TEST_ENSURE(violationCount == 0);
-    }
 
     return 0;
 }
@@ -118,9 +114,6 @@ int main()
     TEST_CONSTEXPR_TEMPLATE(testSubscript, MoveOnlyObject);
 
     TEST_CONSTEXPR(testSubscriptWrap);
-
-    TEST_ENSURE(aliveCount == 0);
-    TEST_ENSURE(violationCount == 0);
 
     return 0;
 }

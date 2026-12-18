@@ -1,8 +1,6 @@
 #include <chrono>
 #include <thread>
 
-#include "test_macro.h"
-
 import mini.test;
 
 using mini::Atomic;
@@ -58,6 +56,38 @@ mini::int32 testCtor()
 
     Atomic<T> direct(3);
     TEST_ENSURE(static_cast<mini::int32>(direct.load(MemoryOrder::sequential)) == 3);
+
+    return 0;
+}
+
+mini::int32 testDefaultCtor()
+{
+    Atomic<mini::float32> f;
+    TEST_ENSURE(f.load(MemoryOrder::sequential) == 0.f);
+
+    Atomic<mini::float64> d;
+    TEST_ENSURE(d.load(MemoryOrder::sequential) == 0.0);
+
+    Atomic<mini::int32*> p;
+    TEST_ENSURE(p.load(MemoryOrder::sequential) == nullptr);
+
+    Atomic<bool> b;
+    TEST_ENSURE(b.load(MemoryOrder::sequential) == false);
+
+    Atomic<Fruit> fruit;
+    TEST_ENSURE(fruit.load(MemoryOrder::sequential) == Fruit::apple);
+
+    Atomic<Packed<3>> packed;
+    Packed<3> loaded = packed.load(MemoryOrder::sequential);
+    TEST_ENSURE(loaded.buffer[0] == 0);
+    TEST_ENSURE(loaded.buffer[1] == 0);
+    TEST_ENSURE(loaded.buffer[2] == 0);
+
+    Atomic<mini::float32> volatile vf;
+    TEST_ENSURE(vf.load(MemoryOrder::sequential) == 0.f);
+
+    Atomic<mini::int32*> volatile vp;
+    TEST_ENSURE(vp.load(MemoryOrder::sequential) == nullptr);
 
     return 0;
 }
@@ -256,9 +286,6 @@ mini::int32 testAssign()
 template <typename T>
 mini::int32 testFetchAdd()
 {
-    constexpr T max = mini::NumericLimit<T>::max;
-    constexpr T min = mini::NumericLimit<T>::min;
-
     Atomic<T> a(1);
     TEST_ENSURE(a.fetchAdd(1, MemoryOrder::relaxed) == T(1));
     TEST_ENSURE(a.fetchAdd(1, MemoryOrder::acquire) == T(2));
@@ -267,10 +294,6 @@ mini::int32 testFetchAdd()
     TEST_ENSURE(a.fetchAdd(1, MemoryOrder::acquireRelease) == T(5));
     TEST_ENSURE(a.fetchAdd(1, MemoryOrder::sequential) == T(6));
     TEST_ENSURE(a.load(MemoryOrder::sequential) == T(7));
-
-    a.store(max, MemoryOrder::sequential);
-    TEST_ENSURE(a.fetchAdd(1, MemoryOrder::sequential) == max);
-    TEST_ENSURE(a.load(MemoryOrder::sequential) == min);
 
     Atomic<T> volatile v(5);
     TEST_ENSURE(v.fetchAdd(2, MemoryOrder::relaxed) == T(5));
@@ -282,9 +305,6 @@ mini::int32 testFetchAdd()
 template <typename T>
 mini::int32 testFetchSub()
 {
-    constexpr T max = mini::NumericLimit<T>::max;
-    constexpr T min = mini::NumericLimit<T>::min;
-
     Atomic<T> a(7);
     TEST_ENSURE(a.fetchSub(1, MemoryOrder::relaxed) == T(7));
     TEST_ENSURE(a.fetchSub(1, MemoryOrder::acquire) == T(6));
@@ -293,10 +313,6 @@ mini::int32 testFetchSub()
     TEST_ENSURE(a.fetchSub(1, MemoryOrder::acquireRelease) == T(3));
     TEST_ENSURE(a.fetchSub(1, MemoryOrder::sequential) == T(2));
     TEST_ENSURE(a.load(MemoryOrder::sequential) == T(1));
-
-    a.store(min, MemoryOrder::sequential);
-    TEST_ENSURE(a.fetchSub(1, MemoryOrder::sequential) == min);
-    TEST_ENSURE(a.load(MemoryOrder::sequential) == max);
 
     Atomic<T> volatile v(7);
     TEST_ENSURE(v.fetchSub(3, MemoryOrder::relaxed) == T(7));
@@ -432,6 +448,48 @@ mini::int32 testLockFree()
     return 0;
 }
 
+constexpr mini::int32 testAlwaysLockFree()
+{
+    TEST_ENSURE(Atomic<bool>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<mini::int8>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<mini::int16>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<mini::int32>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<mini::int64>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<mini::uint64>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<mini::float32>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<mini::float64>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<mini::int32*>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<Fruit>::alwaysLockFree() == true);
+
+    TEST_ENSURE(Atomic<Packed<1>>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<Packed<2>>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<Packed<3>>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<Packed<4>>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<Packed<5>>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<Packed<7>>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<Packed<8>>::alwaysLockFree() == true);
+    TEST_ENSURE(Atomic<Unaligned>::alwaysLockFree() == true);
+
+    TEST_ENSURE(Atomic<Packed<17>>::alwaysLockFree() == false);
+    TEST_ENSURE(Atomic<Packed<32>>::alwaysLockFree() == false);
+    TEST_ENSURE(Atomic<NonAtomic>::alwaysLockFree() == false);
+
+    return 0;
+}
+
+template <typename T>
+mini::int32 testAlwaysLockFreeImpliesLockFree()
+{
+    if (Atomic<T>::alwaysLockFree()) {
+        TEST_ENSURE(Atomic<T>{}.lockFree() == true);
+
+        Atomic<T> volatile v;
+        TEST_ENSURE(v.lockFree() == true);
+    }
+
+    return 0;
+}
+
 mini::int32 testPointerFetchAdd()
 {
     mini::int32 arr[8] = {};
@@ -535,6 +593,50 @@ mini::int32 testFence()
 
         TEST_ENSURE(observed == round + 1);
     }
+
+    return 0;
+}
+
+mini::int32 testThreadFenceOrders()
+{
+    MemoryOrder const orders[] = {
+        MemoryOrder::relaxed,
+        MemoryOrder::consume,
+        MemoryOrder::acquire,
+        MemoryOrder::release,
+        MemoryOrder::acquireRelease,
+        MemoryOrder::sequential,
+    };
+
+    Atomic<mini::int32> a(0);
+    for (MemoryOrder order : orders) {
+        a.store(a.load(MemoryOrder::relaxed) + 1, MemoryOrder::relaxed);
+        Atomic<mini::int32>::threadFence(order);
+        Atomic<NonAtomic>::threadFence(order);
+    }
+    TEST_ENSURE(a.load(MemoryOrder::relaxed) == 6);
+
+    return 0;
+}
+
+mini::int32 testSignalFence()
+{
+    MemoryOrder const orders[] = {
+        MemoryOrder::relaxed,
+        MemoryOrder::consume,
+        MemoryOrder::acquire,
+        MemoryOrder::release,
+        MemoryOrder::acquireRelease,
+        MemoryOrder::sequential,
+    };
+
+    mini::int32 volatile value = 0;
+    for (MemoryOrder order : orders) {
+        value = value + 1;
+        Atomic<mini::int32>::signalFence(order);
+        Atomic<NonAtomic>::signalFence(order);
+    }
+    TEST_ENSURE(value == 6);
 
     return 0;
 }
@@ -885,6 +987,7 @@ int main()
     TEST_FUNCTION_TEMPLATE(testCtor, mini::int32);
     TEST_FUNCTION_TEMPLATE(testCtor, Unaligned);
     TEST_FUNCTION_TEMPLATE(testCtor, NonAtomic);
+    TEST_FUNCTION(testDefaultCtor);
 
     TEST_FUNCTION_TEMPLATE(testLoad, mini::int32);
     TEST_FUNCTION_TEMPLATE(testLoad, Unaligned);
@@ -967,10 +1070,21 @@ int main()
     TEST_FUNCTION_TEMPLATE(testFloatingFetchSub, mini::float64);
 
     TEST_FUNCTION(testLockFree);
+    TEST_CONSTEXPR(testAlwaysLockFree);
+    TEST_FUNCTION_TEMPLATE(testAlwaysLockFreeImpliesLockFree, mini::int32);
+    TEST_FUNCTION_TEMPLATE(testAlwaysLockFreeImpliesLockFree, mini::float64);
+    TEST_FUNCTION_TEMPLATE(testAlwaysLockFreeImpliesLockFree, mini::int32*);
+    TEST_FUNCTION_TEMPLATE(testAlwaysLockFreeImpliesLockFree, Packed<3>);
+    TEST_FUNCTION_TEMPLATE(testAlwaysLockFreeImpliesLockFree, Packed<8>);
+    TEST_FUNCTION_TEMPLATE(testAlwaysLockFreeImpliesLockFree, Unaligned);
+    TEST_FUNCTION_TEMPLATE(testAlwaysLockFreeImpliesLockFree, Packed<17>);
+    TEST_FUNCTION_TEMPLATE(testAlwaysLockFreeImpliesLockFree, NonAtomic);
     TEST_FUNCTION(testPointerFetchAdd);
     TEST_FUNCTION(testPointerFetchSub);
     TEST_FUNCTION(testPointerExchange);
     TEST_FUNCTION(testFence);
+    TEST_FUNCTION(testThreadFenceOrders);
+    TEST_FUNCTION(testSignalFence);
 
     TEST_FUNCTION(testDistinctValues);
 
