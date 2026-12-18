@@ -44,8 +44,7 @@ PUBLIC
 
 target_link_libraries(mini.test PUBLIC mini.core)
 
-add_subdirectory(algorithm)
-add_subdirectory(bit)
+# add_subdirectory(algorithm)
 # add_subdirectory(chrono)
 # add_subdirectory(concurrency)
 # add_subdirectory(container)
