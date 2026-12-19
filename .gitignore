@@ -1,9 +1,7 @@
 /bin/
 /lib/
-out/
-opt/
-build/
-intermediate/
+opt*/
+build*/
 .cache/
 .gitconfig
 

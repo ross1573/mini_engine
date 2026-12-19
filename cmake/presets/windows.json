@@ -11,7 +11,7 @@
             },
             "inherits": [ "default" ],
             "generator": "Visual Studio 18 2026",
-            "binaryDir": "${sourceDir}/out/",
+            "binaryDir": "${sourceDir}/build_vs/",
             "toolset": {
                 "value": "v145,version=14.51",
                 "strategy": "external"
