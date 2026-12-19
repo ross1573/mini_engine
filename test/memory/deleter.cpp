@@ -2,11 +2,6 @@ import mini.test;
 
 using mini::DefaultDeleter;
 
-#if MSVC
-#  undef TEST_CONSTEXPR
-#  define TEST_CONSTEXPR(func) TEST_FUNCTION(func)
-#endif
-
 struct Base {
     mini::int32 value = 1;
 
@@ -20,6 +15,8 @@ struct Derived : Base {
         : member(4, counter)
     {
     }
+
+    constexpr ~Derived() { }
 };
 
 constexpr mini::int32 testDefaultDeleter()

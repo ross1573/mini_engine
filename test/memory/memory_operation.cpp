@@ -1,10 +1,5 @@
 import mini.test;
 
-#if MSVC
-#  undef TEST_CONSTEXPR
-#  define TEST_CONSTEXPR(func) TEST_FUNCTION(func)
-#endif
-
 struct IndirectPointer {
     mini::int32* ptr;
 

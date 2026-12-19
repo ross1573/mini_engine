@@ -6,11 +6,6 @@ using mini::PtrView;
 using mini::reinterpretCast;
 using mini::staticCast;
 
-#if MSVC
-#  undef TEST_CONSTEXPR
-#  define TEST_CONSTEXPR(func) TEST_FUNCTION(func)
-#endif
-
 struct Base {
     mini::int32 value = 1;
 

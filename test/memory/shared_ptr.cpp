@@ -11,11 +11,6 @@ using mini::SharedPtr;
 using mini::staticCast;
 using mini::WeakPtr;
 
-#if MSVC
-#  undef TEST_CONSTEXPR
-#  define TEST_CONSTEXPR(func) TEST_FUNCTION(func)
-#endif
-
 struct CountingDeleter {
     static inline mini::int32 calls = 0;
 
@@ -49,6 +44,8 @@ struct PlainDerived : PlainBase {
         : member(5, counter)
     {
     }
+
+    constexpr ~PlainDerived() { }
 };
 
 struct BaseDeleter {
@@ -99,6 +96,8 @@ struct ValidatableObject {
 struct Node {
     SharedPtr<Node> next;
     mini::int32 value = 0;
+
+    constexpr ~Node() { }
 };
 
 struct Left {

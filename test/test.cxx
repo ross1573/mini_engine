@@ -254,7 +254,10 @@ constexpr int32* TestObject<PolicyT>::release()
 template <TestObjectPolicy PolicyT>
 constexpr void TestObject<PolicyT>::verifyLifetime() const
 {
-    ASSERT(m_self == this, "object accessed outside of its lifetime");
+    // constant evaluation will reject access outside an object's lifetime
+    if !consteval {
+        ASSERT(m_self == this, "object accessed outside of its lifetime");
+    }
 }
 
 template <TestObjectPolicy PolicyT>
