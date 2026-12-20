@@ -40,7 +40,6 @@ void NoOp(benchmark::State& state)
 BENCHMARK(NoOp);
 
 template <typename T>
-    requires mini::ConstructibleFromT<T, mini::int32> && mini::ConvertibleToT<T, mini::int32>
 void AtomicLoad(benchmark::State& state)
 {
     Atomic<T> a(1);
@@ -58,7 +57,6 @@ void AtomicLoad(benchmark::State& state)
 }
 
 template <typename T>
-    requires mini::ConstructibleFromT<T, mini::int32> && mini::ConvertibleToT<T, mini::int32>
 void AtomicLoad_std(benchmark::State& state)
 {
     std::atomic<T> a(1);
@@ -83,7 +81,6 @@ BENCHMARK_TEMPLATE(AtomicLoad, NonAtomic);
 BENCHMARK_TEMPLATE(AtomicLoad_std, NonAtomic);
 
 template <typename T>
-    requires mini::ConstructibleFromT<T, mini::int32> && mini::ConvertibleToT<T, mini::int32>
 void AtomicStore(benchmark::State& state)
 {
     Atomic<T> a(1);
@@ -98,7 +95,6 @@ void AtomicStore(benchmark::State& state)
 }
 
 template <typename T>
-    requires mini::ConstructibleFromT<T, mini::int32> && mini::ConvertibleToT<T, mini::int32>
 void AtomicStore_std(benchmark::State& state)
 {
     std::atomic<T> a(1);
@@ -120,7 +116,6 @@ BENCHMARK_TEMPLATE(AtomicStore, NonAtomic);
 BENCHMARK_TEMPLATE(AtomicStore_std, NonAtomic);
 
 template <typename T>
-    requires mini::ConstructibleFromT<T, mini::int32> && mini::ConvertibleToT<T, mini::int32>
 void AtomicCompareExchange(benchmark::State& state)
 {
     Atomic<T> a(1);
@@ -137,7 +132,6 @@ void AtomicCompareExchange(benchmark::State& state)
 }
 
 template <typename T>
-    requires mini::ConstructibleFromT<T, mini::int32> && mini::ConvertibleToT<T, mini::int32>
 void AtomicCompareExchange_std(benchmark::State& state)
 {
     std::atomic<T> a(1);
@@ -194,7 +188,6 @@ BENCHMARK(AtomicFalseWait);
 BENCHMARK(AtomicFalseWait_std);
 
 template <typename T>
-    requires mini::ConstructibleFromT<T, mini::int32> && mini::ConvertibleToT<T, mini::int32>
 void AtomicWait(benchmark::State& state)
 {
     Atomic<T> a(0);
@@ -219,7 +212,6 @@ void AtomicWait(benchmark::State& state)
 }
 
 template <typename T>
-    requires mini::ConstructibleFromT<T, mini::int32> && mini::ConvertibleToT<T, mini::int32>
 void AtomicWait_std(benchmark::State& state)
 {
     std::atomic<T> a(0);
@@ -251,7 +243,6 @@ BENCHMARK_TEMPLATE(AtomicWait, NonAtomic);
 BENCHMARK_TEMPLATE(AtomicWait_std, NonAtomic);
 
 template <typename T>
-    requires mini::ConstructibleFromT<T, mini::int32> && mini::ConvertibleToT<T, mini::int32>
 void AtomicWaitNotify(benchmark::State& state)
 {
     Atomic<T> a(0);
@@ -279,7 +270,6 @@ void AtomicWaitNotify(benchmark::State& state)
 }
 
 template <typename T>
-    requires mini::ConstructibleFromT<T, mini::int32> && mini::ConvertibleToT<T, mini::int32>
 void AtomicWaitNotify_std(benchmark::State& state)
 {
     std::atomic<T> a(0);

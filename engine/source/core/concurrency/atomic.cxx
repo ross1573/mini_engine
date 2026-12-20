@@ -46,7 +46,7 @@ private:
 
 public:
     constexpr Atomic() noexcept(NoThrowDefaultConstructibleT<T>)
-        requires DefaultConstructibleT<T>;
+        requires(DefaultConstructibleT<T>);
     constexpr Atomic(Value value) noexcept;
     constexpr ~Atomic() noexcept = default;
 
@@ -74,34 +74,34 @@ public:
                              MemoryOrder failure) volatile noexcept;
 
     Value fetchAdd(Value value, MemoryOrder order) noexcept
-        requires IntegralT<Value>;
+        requires(IntegralT<Value>);
     Value fetchAdd(Value value, MemoryOrder order) volatile noexcept
-        requires IntegralT<Value>;
+        requires(IntegralT<Value>);
     Value fetchSub(Value value, MemoryOrder order) noexcept
-        requires IntegralT<Value>;
+        requires(IntegralT<Value>);
     Value fetchSub(Value value, MemoryOrder order) volatile noexcept
-        requires IntegralT<Value>;
+        requires(IntegralT<Value>);
     Value fetchAnd(Value value, MemoryOrder order) noexcept
-        requires IntegralT<Value>;
+        requires(IntegralT<Value>);
     Value fetchAnd(Value value, MemoryOrder order) volatile noexcept
-        requires IntegralT<Value>;
+        requires(IntegralT<Value>);
     Value fetchXor(Value value, MemoryOrder order) noexcept
-        requires IntegralT<Value>;
+        requires(IntegralT<Value>);
     Value fetchXor(Value value, MemoryOrder order) volatile noexcept
-        requires IntegralT<Value>;
+        requires(IntegralT<Value>);
     Value fetchOr(Value value, MemoryOrder order) noexcept
-        requires IntegralT<Value>;
+        requires(IntegralT<Value>);
     Value fetchOr(Value value, MemoryOrder order) volatile noexcept
-        requires IntegralT<Value>;
+        requires(IntegralT<Value>);
 
     Value fetchAdd(Value value, MemoryOrder order) noexcept
-        requires FloatingT<Value>;
+        requires(FloatingT<Value>);
     Value fetchAdd(Value value, MemoryOrder order) volatile noexcept
-        requires FloatingT<Value>;
+        requires(FloatingT<Value>);
     Value fetchSub(Value value, MemoryOrder order) noexcept
-        requires FloatingT<Value>;
+        requires(FloatingT<Value>);
     Value fetchSub(Value value, MemoryOrder order) volatile noexcept
-        requires FloatingT<Value>;
+        requires(FloatingT<Value>);
 
     Value fetchAdd(offset_t offset, MemoryOrder order) noexcept
         requires(PointerT<Value> && !FunctionPtrT<T>);
@@ -139,7 +139,7 @@ public:
 
 template <TriviallyCopyableT T>
 constexpr Atomic<T>::Atomic() noexcept(NoThrowDefaultConstructibleT<T>)
-    requires DefaultConstructibleT<T>
+    requires(DefaultConstructibleT<T>)
     : m_value(T())
 {
 }
@@ -297,77 +297,77 @@ inline bool Atomic<T>::compareExchangeWeak(Value& expected, Value desired, Memor
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchAdd(Value val, MemoryOrder order) noexcept
-    requires IntegralT<Value>
+    requires(IntegralT<Value>)
 {
     return __atomic_fetch_add(addressof(m_value.value), val, static_cast<int>(order));
 }
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchAdd(Value val, MemoryOrder order) volatile noexcept
-    requires IntegralT<Value>
+    requires(IntegralT<Value>)
 {
     return __atomic_fetch_add(addressof(m_value.value), val, static_cast<int>(order));
 }
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchSub(Value val, MemoryOrder order) noexcept
-    requires IntegralT<Value>
+    requires(IntegralT<Value>)
 {
     return __atomic_fetch_sub(addressof(m_value.value), val, static_cast<int>(order));
 }
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchSub(Value val, MemoryOrder order) volatile noexcept
-    requires IntegralT<Value>
+    requires(IntegralT<Value>)
 {
     return __atomic_fetch_sub(addressof(m_value.value), val, static_cast<int>(order));
 }
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchAnd(Value val, MemoryOrder order) noexcept
-    requires IntegralT<Value>
+    requires(IntegralT<Value>)
 {
     return __atomic_fetch_and(addressof(m_value.value), val, static_cast<int>(order));
 }
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchAnd(Value val, MemoryOrder order) volatile noexcept
-    requires IntegralT<Value>
+    requires(IntegralT<Value>)
 {
     return __atomic_fetch_and(addressof(m_value.value), val, static_cast<int>(order));
 }
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchXor(Value val, MemoryOrder order) noexcept
-    requires IntegralT<Value>
+    requires(IntegralT<Value>)
 {
     return __atomic_fetch_xor(addressof(m_value.value), val, static_cast<int>(order));
 }
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchXor(Value val, MemoryOrder order) volatile noexcept
-    requires IntegralT<Value>
+    requires(IntegralT<Value>)
 {
     return __atomic_fetch_xor(addressof(m_value.value), val, static_cast<int>(order));
 }
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchOr(Value val, MemoryOrder order) noexcept
-    requires IntegralT<Value>
+    requires(IntegralT<Value>)
 {
     return __atomic_fetch_or(addressof(m_value.value), val, static_cast<int>(order));
 }
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchOr(Value val, MemoryOrder order) volatile noexcept
-    requires IntegralT<Value>
+    requires(IntegralT<Value>)
 {
     return __atomic_fetch_or(addressof(m_value.value), val, static_cast<int>(order));
 }
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchAdd(Value value, MemoryOrder order) noexcept
-    requires FloatingT<Value>
+    requires(FloatingT<Value>)
 {
     Value old;
     __atomic_load(addressof(m_value.value), addressof(old), __ATOMIC_RELAXED);
@@ -387,7 +387,7 @@ inline Atomic<T>::Value Atomic<T>::fetchAdd(Value value, MemoryOrder order) noex
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchAdd(Value value, MemoryOrder order) volatile noexcept
-    requires FloatingT<Value>
+    requires(FloatingT<Value>)
 {
     Value old;
     __atomic_load(addressof(m_value.value), addressof(old), __ATOMIC_RELAXED);
@@ -407,7 +407,7 @@ inline Atomic<T>::Value Atomic<T>::fetchAdd(Value value, MemoryOrder order) vola
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchSub(Value value, MemoryOrder order) noexcept
-    requires FloatingT<Value>
+    requires(FloatingT<Value>)
 {
     Value old;
     __atomic_load(addressof(m_value.value), addressof(old), __ATOMIC_RELAXED);
@@ -427,7 +427,7 @@ inline Atomic<T>::Value Atomic<T>::fetchSub(Value value, MemoryOrder order) noex
 
 template <TriviallyCopyableT T>
 inline Atomic<T>::Value Atomic<T>::fetchSub(Value value, MemoryOrder order) volatile noexcept
-    requires FloatingT<Value>
+    requires(FloatingT<Value>)
 {
     Value old;
     __atomic_load(addressof(m_value.value), addressof(old), __ATOMIC_RELAXED);

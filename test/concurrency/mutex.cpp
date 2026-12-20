@@ -19,17 +19,18 @@ bool tryLockFromOtherThread(MutexT& mutex)
             mutex.unlock();
         }
     });
-    thread.join();
 
+    thread.join();
     return locked;
 }
 
 mini::int32 testMutexCtor()
 {
     Mutex mutex;
-    TEST_ENSURE(mutex.tryLock() == true);
-    mutex.unlock();
 
+    TEST_ENSURE(mutex.tryLock() == true);
+
+    mutex.unlock();
     return 0;
 }
 
@@ -66,6 +67,7 @@ mini::int32 testMutexLock()
 mini::int32 testMutexTryLock()
 {
     Mutex mutex;
+
     TEST_ENSURE(mutex.tryLock() == true);
     TEST_ENSURE(tryLockFromOtherThread(mutex) == false);
     TEST_ENSURE(tryLockFromOtherThread(mutex) == false);
@@ -73,10 +75,11 @@ mini::int32 testMutexTryLock()
     mutex.unlock();
     TEST_ENSURE(tryLockFromOtherThread(mutex) == true);
     TEST_ENSURE(mutex.tryLock() == true);
-    mutex.unlock();
 
+    mutex.unlock();
     mutex.lock();
     TEST_ENSURE(tryLockFromOtherThread(mutex) == false);
+
     mutex.unlock();
     TEST_ENSURE(tryLockFromOtherThread(mutex) == true);
 
@@ -85,9 +88,11 @@ mini::int32 testMutexTryLock()
     std::thread owner([&mutex, &held, &released]() {
         mutex.lock();
         held.store(1, MemoryOrder::release);
+
         while (released.load(MemoryOrder::acquire) == 0) {
             std::this_thread::yield();
         }
+
         mutex.unlock();
     });
 
@@ -95,11 +100,12 @@ mini::int32 testMutexTryLock()
         std::this_thread::yield();
     }
     TEST_ENSURE(mutex.tryLock() == false);
+
     released.store(1, MemoryOrder::release);
     owner.join();
     TEST_ENSURE(mutex.tryLock() == true);
-    mutex.unlock();
 
+    mutex.unlock();
     return 0;
 }
 
@@ -118,17 +124,19 @@ mini::int32 testRecursiveMutexCtor()
 {
     RecursiveMutex mutex;
     TEST_ENSURE(mutex.tryLock() == true);
-    mutex.unlock();
 
+    mutex.unlock();
     return 0;
 }
 
 mini::int32 testRecursiveMutexLock()
 {
     RecursiveMutex mutex;
+
     mutex.lock();
     mutex.lock();
     TEST_ENSURE(mutex.tryLock() == true);
+
     mutex.unlock();
     mutex.unlock();
     mutex.unlock();
@@ -166,34 +174,42 @@ mini::int32 testRecursiveMutexLock()
 mini::int32 testRecursiveMutexTryLock()
 {
     RecursiveMutex mutex;
+
     TEST_ENSURE(mutex.tryLock() == true);
     TEST_ENSURE(mutex.tryLock() == true);
+
     mutex.lock();
     TEST_ENSURE(mutex.tryLock() == true);
     TEST_ENSURE(tryLockFromOtherThread(mutex) == false);
 
     mutex.unlock();
     TEST_ENSURE(tryLockFromOtherThread(mutex) == false);
+
     mutex.unlock();
     TEST_ENSURE(tryLockFromOtherThread(mutex) == false);
+
     mutex.unlock();
     TEST_ENSURE(tryLockFromOtherThread(mutex) == false);
+
     mutex.unlock();
     TEST_ENSURE(tryLockFromOtherThread(mutex) == true);
 
     Atomic<mini::int32> held(0);
     Atomic<mini::int32> released(0);
     bool ownerRelocked = false;
-    std::thread owner([&mutex, &held, &released, &ownerRelocked]() {
+    std::thread owner([&]() {
         mutex.lock();
         ownerRelocked = mutex.tryLock();
         held.store(1, MemoryOrder::release);
+
         while (released.load(MemoryOrder::acquire) == 0) {
             std::this_thread::yield();
         }
+
         if (ownerRelocked) {
             mutex.unlock();
         }
+
         mutex.unlock();
     });
 
@@ -201,12 +217,13 @@ mini::int32 testRecursiveMutexTryLock()
         std::this_thread::yield();
     }
     TEST_ENSURE(mutex.tryLock() == false);
+
     released.store(1, MemoryOrder::release);
     owner.join();
     TEST_ENSURE(ownerRelocked == true);
     TEST_ENSURE(mutex.tryLock() == true);
-    mutex.unlock();
 
+    mutex.unlock();
     return 0;
 }
 
@@ -214,6 +231,7 @@ mini::int32 testRecursiveMutexNativeHandle()
 {
     RecursiveMutex mutex;
     RecursiveMutex other;
+
     TEST_ENSURE(mutex.nativeHandle() != nullptr);
     TEST_ENSURE(mutex.nativeHandle() == mutex.nativeHandle());
     TEST_ENSURE(mutex.nativeHandle() != other.nativeHandle());
@@ -229,7 +247,7 @@ mini::int32 testMutexExclusion()
     Mutex mutex;
     mini::int32 counter = 0;
 
-    auto worker = [&mutex, &counter]() {
+    auto worker = [&]() {
         for (mini::int32 i = 0; i < iteration; ++i) {
             mutex.lock();
             ++counter;
@@ -247,8 +265,8 @@ mini::int32 testMutexExclusion()
 
     TEST_ENSURE(counter == threadCount * iteration);
     TEST_ENSURE(mutex.tryLock() == true);
-    mutex.unlock();
 
+    mutex.unlock();
     return 0;
 }
 
@@ -260,11 +278,12 @@ mini::int32 testMutexTryLockExclusion()
     Mutex mutex;
     mini::int32 counter = 0;
 
-    auto worker = [&mutex, &counter]() {
+    auto worker = [&]() {
         for (mini::int32 i = 0; i < iteration; ++i) {
             while (!mutex.tryLock()) {
                 std::this_thread::yield();
             }
+
             ++counter;
             mutex.unlock();
         }
@@ -291,16 +310,18 @@ mini::int32 testRecursiveMutexExclusion()
     RecursiveMutex mutex;
     mini::int32 counter = 0;
 
-    auto worker = [&mutex, &counter]() {
+    auto worker = [&]() {
         for (mini::int32 i = 0; i < iteration; ++i) {
             mutex.lock();
             mutex.lock();
+
             ++counter;
             mutex.unlock();
             if (mutex.tryLock()) {
                 ++counter;
                 mutex.unlock();
             }
+
             mutex.unlock();
         }
     };
