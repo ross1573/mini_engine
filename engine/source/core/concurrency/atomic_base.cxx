@@ -9,7 +9,6 @@ namespace mini {
 // NOLINTNEXTLINE: gcc and clang builtin parameter is int
 export enum class MemoryOrder : int {
     relaxed = __ATOMIC_RELAXED,
-    consume = __ATOMIC_CONSUME,
     acquire = __ATOMIC_ACQUIRE,
     release = __ATOMIC_RELEASE,
     acquireRelease = __ATOMIC_ACQ_REL,
@@ -21,7 +20,6 @@ constexpr int32 failureOrder(MemoryOrder order)
     switch (order) {
         case MemoryOrder::relaxed:
         case MemoryOrder::release:        return __ATOMIC_RELAXED;
-        case MemoryOrder::consume:        return __ATOMIC_CONSUME;
         case MemoryOrder::acquire:
         case MemoryOrder::acquireRelease: return __ATOMIC_ACQUIRE;
         case MemoryOrder::sequential:
