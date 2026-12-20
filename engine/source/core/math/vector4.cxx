@@ -34,7 +34,6 @@ public:
     /*constexpr*/ void normalize() noexcept;
 
     static constexpr float32 dot(Vector4 const& lhs, Vector4 const& rhs) noexcept;
-    static constexpr Vector4 cross(Vector4 const& lhs, Vector4 const& rhs) noexcept;
 
     static /*constexpr*/ Vector4 normalize(Vector4 const& vec) noexcept;
 
@@ -107,11 +106,6 @@ constexpr float32 Vector4::dot(Vector4 const& vec) const noexcept
     return Vector4::dot(*this, vec);
 }
 
-constexpr Vector4 Vector4::cross(Vector4 const& vec) const noexcept
-{
-    return Vector4::cross(*this, vec);
-}
-
 constexpr void Vector4::clamp(Vector4 const& min, Vector4 const& max) noexcept
 {
     x = (x < min.x) ? min.x : ((x > max.x) ? max.x : x);
@@ -128,16 +122,6 @@ inline /*constexpr*/ void Vector4::normalize() noexcept
 constexpr float32 Vector4::dot(Vector4 const& lhs, Vector4 const& rhs) noexcept
 {
     return (lhs.x * rhs.x) + (lhs.y * rhs.y) + (lhs.z * rhs.z) + (lhs.w * rhs.w);
-}
-
-constexpr Vector4 Vector4::cross(Vector4 const& lhs, Vector4 const& rhs) noexcept
-{
-    Vector4 result;
-    result.x = (lhs.y * rhs.z) - (lhs.z * rhs.y);
-    result.y = (lhs.z * rhs.x) - (lhs.x * rhs.z);
-    result.z = (lhs.x * rhs.y) - (lhs.y * rhs.x);
-    result.w = (lhs.w * rhs.w) - (rhs.w * rhs.w);
-    return result;
 }
 
 inline /*constexpr*/ Vector4 Vector4::normalize(Vector4 const& vec) noexcept

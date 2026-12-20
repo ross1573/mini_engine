@@ -115,7 +115,7 @@ constexpr bool Rect::intersects(Rect const& rect) const noexcept
 
 constexpr bool Rect::overlaps(Rect const& rect) const noexcept
 {
-    return (rect.x > x) && (rect.y > y) && (rect.width < width) && (rect.height < height);
+    return (rect.x >= x) && (rect.y >= y) && (rect.x + rect.width < x + width) && (rect.y + rect.height < y + height);
 }
 
 constexpr bool Rect::intersect(Rect const& lhs, Rect const& rhs) noexcept

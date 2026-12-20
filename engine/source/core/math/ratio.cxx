@@ -38,8 +38,8 @@ private:
 
     static constexpr int64 sign(int64 val) { return val == 0 ? 0 : (val < 0 ? -1 : 1); }
 
-    static_assert(abs(NumN) >= 0, "Numerator is out of range");
-    static_assert(abs(DenomN) >= 0, "Denominator is out of range");
+    static_assert(abs(NumN) >= 0, "numerator is out of range");
+    static_assert(abs(DenomN) >= 0, "denominator is out of range");
     static_assert(DenomN != 0, "integer division by zero");
 
     static constexpr int64 unum = abs(NumN);
@@ -96,11 +96,17 @@ consteval int64 checkedMul()
 
     if constexpr (ux != 0 && uy != 0) {
         constexpr uint64 max = static_cast<uint64>(NumericLimit<int64>::max);
-        constexpr uint64 s = isNeg ? max + static_cast<int64>(1) : max;
+        constexpr uint64 s = isNeg ? max + static_cast<uint64>(1) : max;
         static_assert(ux <= s / uy, "integer mul overflow");
     }
 
     return result;
+}
+
+consteval int64 gcdClamped(int64 lhs, int64 rhs)
+{
+    int64 result = gcd(lhs, rhs);
+    return result == 0 ? 1 : result;
 }
 
 template <int64 NumN, int64 DenomN, int64 NumU, int64 DenomU>
@@ -112,7 +118,11 @@ consteval auto multiply(Ratio<NumN, DenomN> x, Ratio<NumU, DenomU> y)
     constexpr int64 num = checkedMul<x.num / gcd1, y.num / gcd2>();
     constexpr int64 den = checkedMul<y.denom / gcd1, x.denom / gcd2>();
 
-    return Ratio<num, den>{};
+    constexpr int64 numAbs = abs(num);
+    constexpr int64 denAbs = abs(den);
+    constexpr bool flag = (num != numAbs) != (den != denAbs);
+
+    return Ratio<flag ? -numAbs : numAbs, denAbs>{};
 }
 
 template <int64 NumN, int64 DenomN, int64 NumU, int64 DenomU>
@@ -124,17 +134,22 @@ consteval auto divide(Ratio<NumN, DenomN> x, Ratio<NumU, DenomU> y)
     constexpr int64 num = checkedMul<x.num / gcdNum, y.denom / gcdDen>();
     constexpr int64 den = checkedMul<y.num / gcdNum, x.denom / gcdDen>();
 
-    return Ratio<num, den>{};
+    constexpr int64 numAbs = abs(num);
+    constexpr int64 denAbs = abs(den);
+    constexpr bool flag = (num != numAbs) != (den != denAbs);
+
+    return Ratio<flag ? -numAbs : numAbs, denAbs>{};
 }
 
 template <int64 NumN, int64 DenomN, int64 NumU, int64 DenomU>
 consteval auto add(Ratio<NumN, DenomN> x, Ratio<NumU, DenomU> y)
 {
-    constexpr int64 gcdNum = gcd(x.num, y.num);
-    constexpr int64 gcdDen = gcd(x.denom, y.denom);
+    constexpr int64 gcdNum = gcdClamped(x.num, y.num);
+    constexpr int64 gcdDen = gcdClamped(x.denom, y.denom);
 
-    constexpr int64 num =
-        checkedAdd<checkedMul<x.num / gcdNum, y.denom / gcdDen>(), checkedMul<y.num / gcdNum, x.denom / gcdDen>()>();
+    constexpr int64 lhs = checkedMul<x.num / gcdNum, y.denom / gcdDen>();
+    constexpr int64 rhs = checkedMul<y.num / gcdNum, x.denom / gcdDen>();
+    constexpr int64 num = checkedAdd<lhs, rhs>();
 
     constexpr Ratio<gcdNum, x.denom / gcdDen> r1;
     constexpr Ratio<num, y.denom> r2;
@@ -145,11 +160,12 @@ consteval auto add(Ratio<NumN, DenomN> x, Ratio<NumU, DenomU> y)
 template <int64 NumN, int64 DenomN, int64 NumU, int64 DenomU>
 consteval auto subtract(Ratio<NumN, DenomN> x, Ratio<NumU, DenomU> y)
 {
-    constexpr int64 gcdNum = gcd(x.num, y.num);
-    constexpr int64 gcdDen = gcd(x.denom, y.denom);
+    constexpr int64 gcdNum = gcdClamped(x.num, y.num);
+    constexpr int64 gcdDen = gcdClamped(x.denom, y.denom);
 
-    constexpr int64 num =
-        checkedSub<checkedMul<x.num / gcdNum, y.denom / gcdDen>(), checkedMul<y.num / gcdNum, x.denom / gcdDen>()>();
+    constexpr int64 lhs = checkedMul<x.num / gcdNum, y.denom / gcdDen>();
+    constexpr int64 rhs = checkedMul<y.num / gcdNum, x.denom / gcdDen>();
+    constexpr int64 num = checkedSub<lhs, rhs>();
 
     constexpr Ratio<gcdNum, x.denom / gcdDen> r1;
     constexpr Ratio<num, y.denom> r2;

@@ -61,7 +61,7 @@ public:
     static constexpr Type min = -DBL_MAX;
     static constexpr Type max = DBL_MAX;
     static constexpr Type minPositive = DBL_MIN;
-    static constexpr Type minDenrom = DBL_TRUE_MIN;
+    static constexpr Type minDenorm = DBL_TRUE_MIN;
     static constexpr Type epsilon = DBL_EPSILON;
 };
 

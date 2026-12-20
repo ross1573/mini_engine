@@ -86,10 +86,6 @@ export template <IntegralT T>
 export template <FloatingT T>
 [[nodiscard]] constexpr T abs(T num)
 {
-    if constexpr (UnsignedT<T>) {
-        return num;
-    }
-
     if !consteval {
         if constexpr (sizeof(T) <= sizeof(float) && ConvertibleWithT<T, float>) {
             return static_cast<T>(BUILTIN_FABSF(static_cast<float>(num)));
@@ -97,6 +93,10 @@ export template <FloatingT T>
             return static_cast<T>(BUILTIN_FABS(static_cast<double>(num)));
         } else if constexpr (sizeof(T) <= sizeof(long double) && ConvertibleWithT<T, long double>) {
             return static_cast<T>(BUILTIN_FABSL(static_cast<long double>(num)));
+        }
+    } else {
+        if (num == 0) {
+            return num;
         }
     }
 
@@ -129,7 +129,7 @@ consteval auto powIntResultTypeImpl()
 
 export template <IntegralT T, IntegralT U>
 [[nodiscard]] constexpr auto pow(T base, U exp)
-    requires UnsignedT<U>
+    requires(UnsignedT<U>)
 {
     using ResultT = decltype(powIntResultTypeImpl<T>());
     ResultT result = 1;

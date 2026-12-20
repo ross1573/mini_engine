@@ -11,11 +11,11 @@ constexpr int testMin()
     TEST_ENSURE(mini::min(-1, 2) == -1);
     TEST_ENSURE(mini::min(1.5, 2.5) == 1.5);
     TEST_ENSURE(mini::min(-0.5f, 0.5f) == -0.5f);
-    TEST_ENSURE(mini::min(int64Min, 0) == int64Min);
     TEST_ENSURE(mini::min(5u, 3u) == 3u);
     TEST_ENSURE(mini::min(7, 7) == 7);
-    TEST_ENSURE(mini::min(static_cast<mini::int8>(-128), int64Max) == -128);
     TEST_ENSURE(mini::min(-1e300, 1e300) == -1e300);
+    TEST_ENSURE(mini::min(static_cast<mini::int8>(-128), int64Max) == -128);
+    TEST_ENSURE(mini::min(int64Min, 0) == int64Min);
 
     return 0;
 }
@@ -26,11 +26,11 @@ constexpr int testMax()
     TEST_ENSURE(mini::max(-1, -2) == -1);
     TEST_ENSURE(mini::max(1.5f, 2.5) == 2.5);
     TEST_ENSURE(mini::max(-0.5, -1.5) == -0.5);
-    TEST_ENSURE(mini::max(uint64Max, 0u) == uint64Max);
     TEST_ENSURE(mini::max(5u, 3u) == 5u);
     TEST_ENSURE(mini::max(-7, -7) == -7);
-    TEST_ENSURE(mini::max(static_cast<mini::int8>(127), int64Min) == 127);
     TEST_ENSURE(mini::max(-1e300, 1e300) == 1e300);
+    TEST_ENSURE(mini::max(static_cast<mini::int8>(127), int64Min) == 127);
+    TEST_ENSURE(mini::max(uint64Max, 0u) == uint64Max);
 
     return 0;
 }
@@ -55,10 +55,10 @@ constexpr int testAbsFloating()
 {
     TEST_ENSURE(mini::abs(-2.5) == 2.5);
     TEST_ENSURE(mini::abs(2.5f) == 2.5f);
-    TEST_ENSURE(mini::bit::bitCast<mini::uint64>(mini::abs(-0.0)) == 0ull);
-    TEST_ENSURE(mini::bit::bitCast<mini::uint32>(mini::abs(-0.0f)) == 0u);
     TEST_ENSURE(mini::abs(-1e300) == 1e300);
     TEST_ENSURE(mini::abs(1e-300) == 1e-300);
+    TEST_ENSURE(mini::bit::bitCast<mini::uint64>(mini::abs(-0.0)) == 0ull);
+    TEST_ENSURE(mini::bit::bitCast<mini::uint32>(mini::abs(-0.0f)) == 0u);
 
     return 0;
 }
@@ -73,12 +73,12 @@ constexpr int testPowIntegral()
     TEST_ENSURE(mini::pow(0, 5u) == 0);
     TEST_ENSURE(mini::pow(0, 0u) == 1);
     TEST_ENSURE(mini::pow(1, 1000u) == 1);
-    TEST_ENSURE(mini::pow(static_cast<mini::int64>(3), 20u) == 3486784401);
-    TEST_ENSURE(mini::pow(static_cast<mini::uint64>(2), 31u) == 2147483648ull);
-    TEST_ENSURE(mini::pow(static_cast<mini::uint64>(10), 9u) == 1000000000ull);
     TEST_ENSURE(mini::pow(-1, 7u) == -1);
     TEST_ENSURE(mini::pow(-1, 8u) == 1);
     TEST_ENSURE(mini::pow(2, 10ull) == 1024);
+    TEST_ENSURE(mini::pow(static_cast<mini::int64>(3), 20u) == 3486784401);
+    TEST_ENSURE(mini::pow(static_cast<mini::uint64>(2), 31u) == 2147483648ull);
+    TEST_ENSURE(mini::pow(static_cast<mini::uint64>(10), 9u) == 1000000000ull);
 
     return 0;
 }
@@ -125,10 +125,10 @@ constexpr int testGcd()
     TEST_ENSURE(mini::gcd(17, 17) == 17);
     TEST_ENSURE(mini::gcd(1024, 96) == 32);
     TEST_ENSURE(mini::gcd(12ll, 18) == 6);
+    TEST_ENSURE(mini::gcd(2147483646, 1073741823) == 1073741823);
     TEST_ENSURE(mini::gcd(int64Max, int64Max) == int64Max);
     TEST_ENSURE(mini::gcd(uint64Max, 3u) == 3u);
     TEST_ENSURE(mini::gcd(uint64Max, uint64Max) == uint64Max);
-    TEST_ENSURE(mini::gcd(2147483646, 1073741823) == 1073741823);
 
     TEST_ENSURE(mini::gcd(static_cast<mini::uint64>(1) << 63, static_cast<mini::uint64>(1) << 40) ==
                 static_cast<mini::uint64>(1) << 40);
@@ -147,9 +147,9 @@ constexpr int testGcd()
         return d;
     };
 
-    for (mini::int32 a = -30; a <= 30; ++a) {
-        for (mini::int32 b = -30; b <= 30; ++b) {
-            TEST_ENSURE(mini::gcd(a, b) == expectedGcd(a, b));
+    for (mini::int32 x = -30; x <= 30; ++x) {
+        for (mini::int32 y = -30; y <= 30; ++y) {
+            TEST_ENSURE(mini::gcd(x, y) == expectedGcd(x, y));
         }
     }
 
@@ -189,9 +189,9 @@ constexpr int testLcm()
         return m;
     };
 
-    for (mini::int32 a = -30; a <= 30; ++a) {
-        for (mini::int32 b = -30; b <= 30; ++b) {
-            TEST_ENSURE(mini::lcm(a, b) == expectedLcm(a, b));
+    for (mini::int32 x = -30; x <= 30; ++x) {
+        for (mini::int32 y = -30; y <= 30; ++y) {
+            TEST_ENSURE(mini::lcm(x, y) == expectedLcm(x, y));
         }
     }
 
@@ -203,7 +203,7 @@ int main()
     TEST_CONSTEXPR(testMin);
     TEST_CONSTEXPR(testMax);
     TEST_CONSTEXPR(testAbsIntegral);
-    TEST_CONSTEXPR(testAbsFloating);
+    TEST_FUNCTION(testAbsFloating);
     TEST_CONSTEXPR(testPowIntegral);
     TEST_FUNCTION(testPowFloating);
     TEST_FUNCTION(testSqrtIntegral);

@@ -107,7 +107,7 @@ constexpr bool RectInt::intersects(RectInt const& rect) const noexcept
 
 constexpr bool RectInt::overlaps(RectInt const& rect) const noexcept
 {
-    return (rect.x > x) && (rect.y > y) && (rect.width < width) && (rect.height < height);
+    return (rect.x >= x) && (rect.y >= y) && (rect.x + rect.width < x + width) && (rect.y + rect.height < y + height);
 }
 
 constexpr bool RectInt::intersect(RectInt const& lhs, RectInt const& rhs) noexcept

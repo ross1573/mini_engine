@@ -80,25 +80,6 @@ constexpr int testDot()
     return 0;
 }
 
-constexpr int testCross()
-{
-    Vector4 a(1.f, 2.f, 3.f, 0.f);
-    Vector4 b(4.f, 5.f, 6.f, 0.f);
-
-    TEST_ENSURE(a.cross(b) == Vector4(-3.f, 6.f, -3.f, 0.f));
-    TEST_ENSURE(Vector4::cross(a, b) == Vector4(-3.f, 6.f, -3.f, 0.f));
-    TEST_ENSURE(Vector4::cross(Vector4::unitX(), Vector4::unitY()) == Vector4::unitZ());
-
-    Vector4 c(1.f, 2.f, 3.f, 2.f);
-    Vector4 d(4.f, 5.f, 6.f, 3.f);
-
-    TEST_ENSURE(Vector4::cross(c, d) == -Vector4::cross(d, c));
-    TEST_ENSURE(Vector4::cross(c, c) == Vector4::zero());
-    TEST_ENSURE(Vector4::cross(c, d).w == 0.f);
-
-    return 0;
-}
-
 constexpr int testClamp()
 {
     Vector4 min(-1.f, 0.f, 1.f, 2.f);
@@ -191,7 +172,6 @@ int main()
     TEST_CONSTEXPR(testEqual);
     TEST_CONSTEXPR(testArithmetic);
     TEST_CONSTEXPR(testDot);
-    TEST_CONSTEXPR(testCross);
     TEST_CONSTEXPR(testClamp);
     TEST_CONSTEXPR(testLerp);
     TEST_CONSTEXPR(testConvert);
