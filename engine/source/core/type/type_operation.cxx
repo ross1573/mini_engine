@@ -37,22 +37,22 @@ using ConditionalT = std::conditional<ConditionN, T, F>::type;
 namespace mini {
 
 export template <typename T>
-using AddLValueReferenceT = typename std::add_lvalue_reference<T>::type;
+using AddLValueReferenceT = std::add_lvalue_reference<T>::type;
 
 export template <typename T>
-using AddRValueReferenceT = typename std::add_rvalue_reference<T>::type;
+using AddRValueReferenceT = std::add_rvalue_reference<T>::type;
 
 export template <typename T>
-using AddPointer = typename std::add_pointer<T>::type;
+using AddPointer = std::add_pointer<T>::type;
 
 export template <typename T>
-using AddConst = typename std::add_const<T>::type;
+using AddConst = std::add_const<T>::type;
 
 export template <typename T>
-using AddVolatile = typename std::add_volatile<T>::type;
+using AddVolatile = std::add_volatile<T>::type;
 
 export template <typename T>
-using AddConstVolatile = typename std::add_cv<T>::type;
+using AddConstVolatile = std::add_cv<T>::type;
 
 } // namespace mini
 

@@ -32,7 +32,7 @@ concept PartiallyOrderedWithT = //
     };
 
 template <typename T, typename U>
-concept ComparisonCommonTypeWith = CommonReferenceWithT<RemoveReferenceT<T>, RemoveReferenceT<U>>;
+concept ComparisonCommonTypeWithT = CommonReferenceWithT<RemoveReferenceT<T>, RemoveReferenceT<U>>;
 
 export template <typename T>
 concept EqualityComparableT = WeaklyEqualityComparableWithT<T, T>;
@@ -41,7 +41,7 @@ export template <typename T, typename U>
 concept EqualityComparableWithT =
     EqualityComparableT<T> &&                                                            //
     EqualityComparableT<U> &&                                                            //
-    ComparisonCommonTypeWith<T, U> &&                                                    //
+    ComparisonCommonTypeWithT<T, U> &&                                                   //
     EqualityComparableT<CommonReferenceT<RemoveReferenceT<T>&, RemoveReferenceT<U>&>> && //
     WeaklyEqualityComparableWithT<T, U>;
 

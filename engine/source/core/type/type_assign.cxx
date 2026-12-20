@@ -12,8 +12,9 @@ import :forward;
 namespace mini {
 
 export template <typename T, typename From>
-concept AssignableFromT =
-    LValueReferenceT<T> && CommonReferenceWithT<RemoveReferenceT<T> const&, RemoveReferenceT<From> const&> &&
+concept AssignableFromT =                                                              //
+    LValueReferenceT<T> &&                                                             //
+    CommonReferenceWithT<RemoveReferenceT<T> const&, RemoveReferenceT<From> const&> && //
     requires(T to, From from) {
         { to = forwardCast<From>(from) } -> SameAsT<T>;
     };
