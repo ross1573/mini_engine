@@ -206,8 +206,7 @@ inline void __atomic_wait(T const volatile* pointer, T old, int order) noexcept
     mini::AtomicWaitableContext context(pointer);
     mini::AtomicContention const volatile* loc =
         reinterpret_cast<mini::AtomicContention const volatile*>(context.pointer);
-    typename mini::AtomicWaitableT<T>::Type* waitable =
-        reinterpret_cast<mini::AtomicWaitableT<T>::Type*>(mini::addressof(old));
+    mini::AtomicContention* waitable = reinterpret_cast<mini::AtomicContention*>(mini::addressof(old));
 
     if (mini::atomicSpinWait(context.pointer, old, static_cast<mini::int32>(order))) {
         mini::atomicPlatformWait(&context.entry->waiter, loc, *waitable, context.size);

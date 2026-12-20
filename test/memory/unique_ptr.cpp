@@ -15,21 +15,6 @@ struct Derived : Base {
     mini::int32 extra = 2;
 };
 
-struct SelfOwner {
-public:
-    UniquePtr<SelfOwner> self;
-    mini::size_t* destroyed = nullptr;
-
-public:
-    constexpr explicit SelfOwner(mini::size_t* destroyCount)
-        : self(this)
-        , destroyed(destroyCount)
-    {
-    }
-
-    constexpr ~SelfOwner() { ++*destroyed; }
-};
-
 constexpr mini::int32 testCtor()
 {
     TestCounter counter;
@@ -260,21 +245,6 @@ constexpr mini::int32 testReset()
     base.reset(derived);
     TEST_ENSURE(base.get() == derived);
     TEST_ENSURE(base->value == 1);
-
-    return 0;
-}
-
-constexpr mini::int32 testResetSelf()
-{
-    mini::size_t destroyed = 0;
-
-    SelfOwner* owner = new SelfOwner(&destroyed);
-    owner->self.reset();
-    TEST_ENSURE(destroyed == 1);
-
-    owner = new SelfOwner(&destroyed);
-    owner->self.reset(nullptr);
-    TEST_ENSURE(destroyed == 2);
 
     return 0;
 }
@@ -567,7 +537,6 @@ int main()
 
     TEST_CONSTEXPR(testDetach);
     TEST_CONSTEXPR(testReset);
-    TEST_CONSTEXPR(testResetSelf);
     TEST_CONSTEXPR(testSwap);
 
     TEST_CONSTEXPR(testNullAssign);

@@ -71,12 +71,12 @@ using AtomicLock = uint32;
       }
 #endif // THREAD_FENCE
 
-#define VOLATILE_LOAD(size, pointer, result)                                                      \
-    auto opRet = __iso_volatile_load##size(reinterpret_cast<int##size const volatile*>(pointer)); \
+#define VOLATILE_LOAD(size, pointer, result)                                                        \
+    auto opRet = __iso_volatile_load##size(reinterpret_cast<__int##size const volatile*>(pointer)); \
     *result = *reinterpret_cast<decltype(result)>(addressof(opRet))
 
-#define VOLATILE_STORE(size, pointer, value)                                                                         \
-    __iso_volatile_store##size(reinterpret_cast<int##size volatile*>(pointer), *reinterpret_cast<int##size*>(value))
+#define VOLATILE_STORE(size, pointer, value) \
+    __iso_volatile_store##size(reinterpret_cast<__int##size volatile*>(pointer), *reinterpret_cast<__int##size*>(value))
 
 #if ARCH_X86
 #  define EXCHANGE_ACQUIRE(pointer, value) _InterlockedExchange(reinterpret_cast<long volatile*>(pointer), value)
@@ -90,14 +90,14 @@ using AtomicLock = uint32;
 #elif ARCH_ARM64
 #  define EXCHANGE_ACQUIRE(pointer, value) _InterlockedExchange_acq(reinterpret_cast<long volatile*>(pointer), value)
 
-#  define STORE_RELEASE(size, pointer, value)                                                     \
-      __stlr##size(reinterpret_cast<uint##size volatile*>(pointer),                               \
-                   *const_cast<uint##size*>(reinterpret_cast<uint##size const volatile*>(value)))
+#  define STORE_RELEASE(size, pointer, value)                                                                         \
+      __stlr##size(reinterpret_cast<unsigned __int##size volatile*>(pointer),                                         \
+                   *const_cast<unsigned __int##size*>(reinterpret_cast<unsigned __int##size const volatile*>(value)))
 #endif // STORE
 
 #if ARCH_ARM64
-#  define LOAD_ACQUIRE(size, pointer, result)                                                   \
-      auto opRet = __load_acquire##size(reinterpret_cast<uint##size const volatile*>(pointer)); \
+#  define LOAD_ACQUIRE(size, pointer, result)                                                             \
+      auto opRet = __load_acquire##size(reinterpret_cast<unsigned __int##size const volatile*>(pointer)); \
       *result = *reinterpret_cast<decltype(result)>(addressof(opRet))
 #endif // LOAD
 
@@ -135,8 +135,8 @@ using AtomicLock = uint32;
       }
 #endif // ATOMIC_BUILTIN_128_IMPL
 
-#define ATOMIC_BUILTIN(op, size, result, memorder, ...)                     \
-    ATOMIC_BUILTIN_IMPL(int##size, op##size, result, memorder, __VA_ARGS__)
+#define ATOMIC_BUILTIN(op, size, result, memorder, ...)                       \
+    ATOMIC_BUILTIN_IMPL(__int##size, op##size, result, memorder, __VA_ARGS__)
 #define ATOMIC_BUILTIN_32(op, result, memorder, ...) ATOMIC_BUILTIN_IMPL(long, op, result, memorder, __VA_ARGS__)
 
 #if ARCH_X86
@@ -179,13 +179,13 @@ using AtomicLock = uint32;
       }
 #endif // ATOMIC_STORE
 
-#define ATOMIC_EXCHANGE(size, pointer, desired, result, memorder)  \
-    ATOMIC_BUILTIN(_InterlockedExchange,                           \
-                   size,                                           \
-                   result,                                         \
-                   memorder,                                       \
-                   reinterpret_cast<int##size volatile*>(pointer), \
-                   *reinterpret_cast<int##size*>(desired))
+#define ATOMIC_EXCHANGE(size, pointer, desired, result, memorder)    \
+    ATOMIC_BUILTIN(_InterlockedExchange,                             \
+                   size,                                             \
+                   result,                                           \
+                   memorder,                                         \
+                   reinterpret_cast<__int##size volatile*>(pointer), \
+                   *reinterpret_cast<__int##size*>(desired))
 
 #define ATOMIC_EXCHANGE_32(pointer, desired, result, memorder)   \
     ATOMIC_BUILTIN_32(_InterlockedExchange,                      \
@@ -199,9 +199,9 @@ using AtomicLock = uint32;
                    size,                                                            \
                    result,                                                          \
                    memorder,                                                        \
-                   reinterpret_cast<int##size volatile*>(pointer),                  \
-                   *reinterpret_cast<int##size*>(desired),                          \
-                   *reinterpret_cast<int##size*>(expected))
+                   reinterpret_cast<__int##size volatile*>(pointer),                \
+                   *reinterpret_cast<__int##size*>(desired),                        \
+                   *reinterpret_cast<__int##size*>(expected))
 
 #define ATOMIC_COMPARE_EXCHANGE_32(pointer, expected, desired, result, memorder) \
     ATOMIC_BUILTIN_32(_InterlockedCompareExchange,                               \
@@ -216,8 +216,8 @@ using AtomicLock = uint32;
                    size,                                             \
                    previous,                                         \
                    memorder,                                         \
-                   reinterpret_cast<int##size volatile*>(pointer),   \
-                   *reinterpret_cast<int##size*>(opValue))
+                   reinterpret_cast<__int##size volatile*>(pointer), \
+                   *reinterpret_cast<__int##size*>(opValue))
 
 #define ATOMIC_FETCH_ADD_32(pointer, opValue, previous, memorder) \
     ATOMIC_BUILTIN_32(_InterlockedExchangeAdd,                    \
@@ -226,13 +226,13 @@ using AtomicLock = uint32;
                       reinterpret_cast<long volatile*>(pointer),  \
                       *reinterpret_cast<long*>(opValue))
 
-#define ATOMIC_FETCH_AND(size, pointer, value, previous, memorder) \
-    ATOMIC_BUILTIN(_InterlockedAnd,                                \
-                   size,                                           \
-                   previous,                                       \
-                   memorder,                                       \
-                   reinterpret_cast<int##size volatile*>(pointer), \
-                   *reinterpret_cast<int##size*>(value))
+#define ATOMIC_FETCH_AND(size, pointer, value, previous, memorder)   \
+    ATOMIC_BUILTIN(_InterlockedAnd,                                  \
+                   size,                                             \
+                   previous,                                         \
+                   memorder,                                         \
+                   reinterpret_cast<__int##size volatile*>(pointer), \
+                   *reinterpret_cast<__int##size*>(value))
 
 #define ATOMIC_FETCH_AND_32(pointer, opValue, previous, memorder) \
     ATOMIC_BUILTIN_32(_InterlockedAnd,                            \
@@ -241,13 +241,13 @@ using AtomicLock = uint32;
                       reinterpret_cast<long volatile*>(pointer),  \
                       *reinterpret_cast<long*>(opValue))
 
-#define ATOMIC_FETCH_OR(size, pointer, opValue, previous, memorder) \
-    ATOMIC_BUILTIN(_InterlockedOr,                                  \
-                   size,                                            \
-                   previous,                                        \
-                   memorder,                                        \
-                   reinterpret_cast<int##size volatile*>(pointer),  \
-                   *reinterpret_cast<int##size*>(opValue))
+#define ATOMIC_FETCH_OR(size, pointer, opValue, previous, memorder)  \
+    ATOMIC_BUILTIN(_InterlockedOr,                                   \
+                   size,                                             \
+                   previous,                                         \
+                   memorder,                                         \
+                   reinterpret_cast<__int##size volatile*>(pointer), \
+                   *reinterpret_cast<__int##size*>(opValue))
 
 #define ATOMIC_FETCH_OR_32(pointer, opValue, previous, memorder) \
     ATOMIC_BUILTIN_32(_InterlockedOr,                            \
@@ -261,8 +261,8 @@ using AtomicLock = uint32;
                    size,                                             \
                    previous,                                         \
                    memorder,                                         \
-                   reinterpret_cast<int##size volatile*>(pointer),   \
-                   *reinterpret_cast<int##size*>(opValue))
+                   reinterpret_cast<__int##size volatile*>(pointer), \
+                   *reinterpret_cast<__int##size*>(opValue))
 
 #define ATOMIC_FETCH_XOR_32(pointer, opValue, previous, memorder) \
     ATOMIC_BUILTIN_32(_InterlockedXor,                            \

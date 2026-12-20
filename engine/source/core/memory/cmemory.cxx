@@ -10,9 +10,10 @@ import :type.compare;
 
 namespace mini::memory {
 
-void unsupportedHelper([[maybe_unused]] char const* message)
+CORE_API void unsupportedHelper([[maybe_unused]] char const* message)
 {
-    // today we cannot alert the message in any way
+    // msvc won't compile the fucking code without this hack when it's constant evaluated
+    throw message; // NOLINT
 }
 
 export template <typename T>
