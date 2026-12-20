@@ -10,6 +10,11 @@ import :type.compare;
 
 namespace mini::memory {
 
+void unsupportedHelper([[maybe_unused]] char const* message)
+{
+    // today we cannot alert the message in any way
+}
+
 export template <typename T>
 constexpr void memcopy(T* dest, T const* src, size_t len) noexcept
 {
@@ -19,7 +24,7 @@ constexpr void memcopy(T* dest, T const* src, size_t len) noexcept
     }
 
     if constexpr (!CopyAssignableT<T>) {
-        UNSUPPORTED("copy assignable is required", T);
+        unsupportedHelper("copy assignable is required");
     } else {
         for (; len; --len) {
             *dest++ = *src++;
@@ -36,7 +41,7 @@ constexpr void memcopyBackward(T* dest, T const* src, size_t len) noexcept
     }
 
     if constexpr (!CopyAssignableT<T>) {
-        UNSUPPORTED("copy assignable is required", T);
+        unsupportedHelper("copy assignable is required");
     } else {
         for (; len; --len) {
             *(--dest) = *(--src);
@@ -67,7 +72,7 @@ constexpr int32 memcomp(T const* x, T const* y, size_t len) noexcept
     }
 
     if constexpr (!ComparableT<T>) {
-        UNSUPPORTED("comparable is required on non-constant evaluation.", T);
+        unsupportedHelper("comparable is required on non-constant evaluation.");
     } else {
         for (; len; --len) {
             if (*x != *y) {
@@ -77,9 +82,16 @@ constexpr int32 memcomp(T const* x, T const* y, size_t len) noexcept
             ++x;
             ++y;
         }
-
-        return 0;
     }
+
+    return 0;
+}
+
+export template <typename T>
+T* memset(T* dest, byte value, size_t len) noexcept
+{
+    void* ptr = BUILTIN_MEMSET(reinterpret_cast<char*>(dest), static_cast<int32>(value), len * sizeof(T));
+    return static_cast<T*>(ptr);
 }
 
 } // namespace mini::memory

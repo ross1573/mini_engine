@@ -2,6 +2,7 @@ export module mini.core:ptr_view;
 
 import :type.config;
 import :type.category;
+import :type.compare;
 import :assert;
 import :memory_operation;
 
@@ -30,15 +31,15 @@ public:
     constexpr PtrView(PtrView const& other) noexcept = default;
     template <NonReferenceT U>
     constexpr PtrView(PtrView<U> other) noexcept
-        requires ConvertibleToT<U*, T*>;
+        requires(ConvertibleToT<U*, T*>);
     template <NonReferenceT U>
     constexpr PtrView(U* ptr) noexcept
-        requires ConvertibleToT<U*, T*>;
+        requires(ConvertibleToT<U*, T*>);
 
     constexpr void reset() noexcept;
     template <NonReferenceT U>
     constexpr void reset(U* ptr) noexcept
-        requires ConvertibleToT<U*, T*>;
+        requires(ConvertibleToT<U*, T*>);
 
     [[nodiscard]] constexpr bool valid() const noexcept;
     [[nodiscard]] constexpr Pointer get() const noexcept;
@@ -50,16 +51,16 @@ public:
 
     template <NonReferenceT U>
     constexpr operator U*() const noexcept
-        requires ConvertibleToT<T*, U*>;
+        requires(ConvertibleToT<T*, U*>);
 
     constexpr PtrView& operator=(PtrView const& other) noexcept = default;
     constexpr PtrView& operator=(nullptr_t) noexcept;
     template <NonReferenceT U>
     constexpr PtrView& operator=(U* ptr) noexcept
-        requires ConvertibleToT<U*, T*>;
+        requires(ConvertibleToT<U*, T*>);
     template <NonReferenceT U>
     constexpr PtrView& operator=(PtrView<U> other) noexcept
-        requires ConvertibleToT<U*, T*>;
+        requires(ConvertibleToT<U*, T*>);
 };
 
 template <NonReferenceT T>
@@ -83,7 +84,7 @@ constexpr PtrView<T>::PtrView(nullptr_t) noexcept
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr PtrView<T>::PtrView(PtrView<U> other) noexcept
-    requires ConvertibleToT<U*, T*>
+    requires(ConvertibleToT<U*, T*>)
     : m_ptr(static_cast<Pointer>(other))
 {
 }
@@ -91,7 +92,7 @@ constexpr PtrView<T>::PtrView(PtrView<U> other) noexcept
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr PtrView<T>::PtrView(U* ptr) noexcept
-    requires ConvertibleToT<U*, T*>
+    requires(ConvertibleToT<U*, T*>)
     : m_ptr(static_cast<Pointer>(ptr))
 {
 }
@@ -105,7 +106,7 @@ constexpr void PtrView<T>::reset() noexcept
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr void PtrView<T>::reset(U* ptr) noexcept
-    requires ConvertibleToT<U*, T*>
+    requires(ConvertibleToT<U*, T*>)
 {
     m_ptr = static_cast<Pointer>(ptr);
 }
@@ -159,7 +160,7 @@ constexpr PtrView<T>::Reference PtrView<T>::operator*() const noexcept
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr PtrView<T>::operator U*() const noexcept
-    requires ConvertibleToT<T*, U*>
+    requires(ConvertibleToT<T*, U*>)
 {
     return m_ptr;
 }
@@ -174,7 +175,7 @@ constexpr PtrView<T>& PtrView<T>::operator=(nullptr_t) noexcept
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr PtrView<T>& PtrView<T>::operator=(U* ptr) noexcept
-    requires ConvertibleToT<U*, T*>
+    requires(ConvertibleToT<U*, T*>)
 {
     m_ptr = static_cast<Pointer>(ptr);
     return *this;
@@ -183,7 +184,7 @@ constexpr PtrView<T>& PtrView<T>::operator=(U* ptr) noexcept
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr PtrView<T>& PtrView<T>::operator=(PtrView<U> other) noexcept
-    requires ConvertibleToT<U*, T*>
+    requires(ConvertibleToT<U*, T*>)
 {
     m_ptr = static_cast<Pointer>(other.get());
     return *this;
@@ -191,12 +192,14 @@ constexpr PtrView<T>& PtrView<T>::operator=(PtrView<U> other) noexcept
 
 export template <NonReferenceT T, NonReferenceT U>
 constexpr bool operator==(PtrView<T> lhs, PtrView<U> rhs) noexcept
+    requires(EqualityComparableWithT<T*, U*>)
 {
     return lhs.get() == rhs.get();
 }
 
 export template <NonReferenceT T, NonReferenceT U>
 constexpr auto operator<=>(PtrView<T> lhs, PtrView<U> rhs) noexcept
+    requires(ThreeWayComparableWithT<T*, U*>)
 {
     return lhs.get() <=> rhs.get();
 }
@@ -210,7 +213,7 @@ constexpr bool operator==(PtrView<T> ptr, nullptr_t) noexcept
 export template <NonReferenceT T>
 constexpr auto operator<=>(PtrView<T> lhs, nullptr_t) noexcept
 {
-    return lhs.get() <=> static_cast<PtrView<T>::Pointer>(nullptr);
+    return lhs.get() <=> static_cast<typename PtrView<T>::Pointer>(nullptr);
 }
 
 export template <NonReferenceT T, NonReferenceT U>

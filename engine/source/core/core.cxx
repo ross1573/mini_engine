@@ -27,6 +27,7 @@ export import :logger;
 
 export import :allocator;
 export import :deleter;
+export import :cmemory;
 export import :memory_operation;
 export import :ptr_view;
 export import :unique_ptr;

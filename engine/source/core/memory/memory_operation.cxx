@@ -13,20 +13,23 @@ import :cmemory;
 namespace mini {
 
 template <typename T>
-concept IndirectAddressableT = requires(T ele) {
+concept IndirectAddressableT = requires(T ele) { *ele; };
+
+template <typename T>
+concept AddressExposedT = requires(T ele) {
     { ele.address() } -> PointerT;
 };
 
 export template <typename T>
-concept AddressableT = PointerT<T> || IndirectAddressableT<T>;
+concept AddressableT = IndirectAddressableT<T> || AddressExposedT<T>;
 
 export template <AddressableT T>
 constexpr decltype(auto) address(T const& ele) noexcept
 {
-    if constexpr (PointerT<T>) {
-        return ele;
-    } else if constexpr (IndirectAddressableT<T>) {
+    if constexpr (AddressExposedT<T>) {
         return ele.address();
+    } else if constexpr (IndirectAddressableT<T>) {
+        return ele;
     } else {
         UNSUPPORTED("unknown type for address conversion", T);
     }
@@ -103,6 +106,7 @@ constexpr T* constructAtImpl(T* ptr, Args&&... args) noexcept(NoThrowConstructib
 
 export template <NonArrayT T, typename... Args>
 constexpr void constructAt(T* ptr, Args&&... args) noexcept(NoThrowConstructibleFromT<T, Args...>)
+    requires(ConstructibleFromT<T, Args...>)
 {
 #if MSVC
     if consteval {
@@ -115,32 +119,31 @@ constexpr void constructAt(T* ptr, Args&&... args) noexcept(NoThrowConstructible
     ::new (static_cast<void*>(ptr)) T(forwardCast<Args>(args)...);
 }
 
-export template <NonArrayT T>
+template <typename T>
 constexpr void beginLifetime(T* begin, T* end) noexcept
+    requires(NonArrayT<T> && DefaultConstructibleT<T>)
 {
     ASSERT(begin <= end, "invalid range");
 
-    if !consteval {
-        return;
-    }
-
-    for (; begin != end; ++begin) {
-        constructAt(begin);
+    if consteval {
+        for (; begin != end; ++begin) {
+            constructAt(begin);
+        }
     }
 }
 
-export template <NonArrayT T>
+template <typename T>
 constexpr void beginLifetime(T* loc) noexcept
+    requires(NonArrayT<T> && DefaultConstructibleT<T>)
 {
-    if !consteval {
-        return;
+    if consteval {
+        constructAt(loc);
     }
-
-    constructAt(loc);
 }
 
 export template <NonArrayT T>
 constexpr void destructAt(T* ptr) noexcept(DestructibleT<T>)
+    requires(DestructibleT<T>)
 {
     ASSERT(ptr != nullptr, "invalid location for object");
 
@@ -151,7 +154,7 @@ constexpr void destructAt(T* ptr) noexcept(DestructibleT<T>)
     ptr->~T();
 }
 
-export template <typename T, typename... Args>
+export template <AddressableT T, typename... Args>
 constexpr void constructRangeArgs(T begin, T end, Args&&... args)
 {
     for (; begin != end; ++begin) {
@@ -159,7 +162,7 @@ constexpr void constructRangeArgs(T begin, T end, Args&&... args)
     }
 }
 
-export template <typename T, typename U>
+export template <AddressableT T, typename U>
 constexpr void constructRange(T dest, U begin, U end)
 {
     if constexpr (triviallyCopyConstructible<T, U>()) {
@@ -174,7 +177,7 @@ constexpr void constructRange(T dest, U begin, U end)
     }
 }
 
-export template <typename T, typename U>
+export template <AddressableT T, typename U>
 constexpr void constructBackward(T dest, U begin, U end)
 {
     if constexpr (triviallyCopyConstructible<T, U>()) {
@@ -189,7 +192,7 @@ constexpr void constructBackward(T dest, U begin, U end)
     }
 }
 
-export template <typename T, typename U>
+export template <AddressableT T, typename U>
 constexpr void moveconstructRange(T dest, U begin, U end)
 {
     if constexpr (triviallyMoveConstructible<T, U>()) {
@@ -204,7 +207,7 @@ constexpr void moveconstructRange(T dest, U begin, U end)
     }
 }
 
-export template <typename T, typename U>
+export template <AddressableT T, typename U>
 constexpr void moveconstructBackward(T dest, U begin, U end)
 {
     if constexpr (triviallyMoveConstructible<T, U>()) {
@@ -219,7 +222,7 @@ constexpr void moveconstructBackward(T dest, U begin, U end)
     }
 }
 
-export template <typename T>
+export template <AddressableT T>
 constexpr void destructRange(T begin, T end)
 {
     for (; begin != end; ++begin) {

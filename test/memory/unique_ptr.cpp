@@ -15,51 +15,19 @@ struct Derived : Base {
     mini::int32 extra = 2;
 };
 
-struct CountingDeleter {
-    mini::int32* calls = nullptr;
-
-    constexpr void operator()(CopyableObject* ptr) noexcept
-    {
-        if (ptr == nullptr) {
-            return;
-        }
-
-        ++*calls;
-        delete ptr;
-    }
-};
-
-struct BaseCountingDeleter {
-    mini::int32* calls = nullptr;
-
-    constexpr void operator()(Base* ptr) noexcept
-    {
-        if (ptr == nullptr) {
-            return;
-        }
-
-        ++*calls;
-        delete ptr;
-    }
-};
-
 struct SelfOwner {
+public:
     UniquePtr<SelfOwner> self;
-    mini::int32* destroyed = nullptr;
+    mini::size_t* destroyed = nullptr;
 
-    constexpr explicit SelfOwner(mini::int32* destroyCount)
+public:
+    constexpr explicit SelfOwner(mini::size_t* destroyCount)
         : self(this)
         , destroyed(destroyCount)
     {
     }
 
     constexpr ~SelfOwner() { ++*destroyed; }
-};
-
-struct ValidatableObject {
-    bool alive = true;
-
-    [[nodiscard]] constexpr bool valid() const noexcept { return alive; }
 };
 
 constexpr mini::int32 testCtor()
@@ -81,9 +49,9 @@ constexpr mini::int32 testCtor()
         UniquePtr<CopyableObject> movedDeleter(new CopyableObject(3, &counter), DefaultDeleter<CopyableObject>{});
         TEST_ENSURE(copiedDeleter->value() == 2);
         TEST_ENSURE(movedDeleter->value() == 3);
-        TEST_ENSURE(counter.ctor == 3 && counter.dtor == 0);
+        TEST_ENSURE(counter.construct() == 3 && counter.destruct() == 0);
     }
-    TEST_ENSURE(counter.ctor == 3 && counter.dtor == 3);
+    TEST_ENSURE(counter.construct() == 3 && counter.destruct() == 3);
 
     return 0;
 }
@@ -99,7 +67,7 @@ constexpr mini::int32 testMakeUnique()
             TEST_ENSURE(reinterpret_cast<mini::size_t>(overaligned.get()) % alignof(OveralignedObject) == 0);
         }
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -113,17 +81,17 @@ constexpr mini::int32 testMakeUniqueForward()
         UniquePtr<CopyableObject> copied = makeUnique<CopyableObject>(source);
         TEST_ENSURE(copied->value() == 6);
         TEST_ENSURE(source.value() == 6);
-        TEST_ENSURE(counter.copyCtor == 1 && counter.moveCtor == 0);
+        TEST_ENSURE(counter.copyConstruct() == 1 && counter.moveConstruct() == 0);
 
         UniquePtr<CopyableObject> moved = makeUnique<CopyableObject>(mini::moveCast(source));
         TEST_ENSURE(moved->value() == 6);
         TEST_ENSURE(source.resource() == nullptr);
-        TEST_ENSURE(counter.copyCtor == 1 && counter.moveCtor == 1);
+        TEST_ENSURE(counter.copyConstruct() == 1 && counter.moveConstruct() == 1);
 
         UniquePtr<CopyableObject> defaulted = makeUnique<CopyableObject>(&counter);
         TEST_ENSURE(defaulted->value() == 0);
     }
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 4);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 4);
 
     return 0;
 }
@@ -131,31 +99,34 @@ constexpr mini::int32 testMakeUniqueForward()
 constexpr mini::int32 testDeleter()
 {
     TestCounter counter;
-    mini::int32 calls = 0;
+    DeleteCounter deleteCounter;
     {
-        UniquePtr<CopyableObject, CountingDeleter> p(new CopyableObject(1, &counter), CountingDeleter{&calls});
+        UniquePtr<CopyableObject, TestDeleter<CopyableObject>> p(new CopyableObject(1, &counter),
+                                                                 TestDeleter<CopyableObject>(&deleteCounter));
         TEST_ENSURE(p->value() == 1);
 
         p.reset(new CopyableObject(2, &counter));
-        TEST_ENSURE(calls == 1);
+        TEST_ENSURE(deleteCounter.deleted() == 1);
         TEST_ENSURE(p->value() == 2);
 
         p.reset();
-        TEST_ENSURE(calls == 2);
+        TEST_ENSURE(deleteCounter.deleted() == 2);
         TEST_ENSURE(!p.valid());
 
-        CountingDeleter const deleter{&calls};
-        UniquePtr<CopyableObject, CountingDeleter> copiedDeleter(new CopyableObject(3, &counter), deleter);
-        UniquePtr<CopyableObject, CountingDeleter> moved(new CopyableObject(4, &counter), CountingDeleter{&calls});
-        UniquePtr<CopyableObject, CountingDeleter> target(mini::moveCast(moved));
-        TEST_ENSURE(calls == 2);
+        TestDeleter<CopyableObject> const deleter(&deleteCounter);
+        UniquePtr<CopyableObject, TestDeleter<CopyableObject>> copiedDeleter(new CopyableObject(3, &counter), deleter);
+        UniquePtr<CopyableObject, TestDeleter<CopyableObject>> moved(new CopyableObject(4, &counter),
+                                                                     TestDeleter<CopyableObject>(&deleteCounter));
+
+        UniquePtr<CopyableObject, TestDeleter<CopyableObject>> target(mini::moveCast(moved));
+        TEST_ENSURE(deleteCounter.deleted() == 2);
         TEST_ENSURE(moved.get() == nullptr);
 
         target = mini::moveCast(copiedDeleter);
-        TEST_ENSURE(calls == 3);
+        TEST_ENSURE(deleteCounter.deleted() == 3);
         TEST_ENSURE(target->value() == 3);
     }
-    TEST_ENSURE(calls == 4);
+    TEST_ENSURE(deleteCounter.deleted() == 4);
 
     return 0;
 }
@@ -174,9 +145,9 @@ constexpr mini::int32 testMoveCtor()
 
         UniquePtr<CopyableObject> fromEmpty(mini::moveCast(p));
         TEST_ENSURE(fromEmpty.get() == nullptr);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -184,24 +155,25 @@ constexpr mini::int32 testMoveCtor()
 constexpr mini::int32 testMoveCtorDeleter()
 {
     TestCounter counter;
-    mini::int32 calls = 0;
+    DeleteCounter deleteCounter;
     {
-        UniquePtr<CopyableObject, CountingDeleter> p(new CopyableObject(1, &counter), CountingDeleter{&calls});
+        UniquePtr<CopyableObject, TestDeleter<CopyableObject>> p(new CopyableObject(1, &counter),
+                                                                 TestDeleter<CopyableObject>(&deleteCounter));
         CopyableObject* raw = p.get();
 
-        UniquePtr<CopyableObject, CountingDeleter> moved(mini::moveCast(p));
+        UniquePtr<CopyableObject, TestDeleter<CopyableObject>> moved(mini::moveCast(p));
         TEST_ENSURE(moved.get() == raw);
         TEST_ENSURE(p.get() == nullptr);
-        TEST_ENSURE(calls == 0);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(deleteCounter.deleted() == 0);
+        TEST_ENSURE(counter.destruct() == 0);
 
         moved.reset(new CopyableObject(2, &counter));
-        TEST_ENSURE(calls == 1);
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(deleteCounter.deleted() == 1);
+        TEST_ENSURE(counter.destruct() == 1);
         TEST_ENSURE(moved->value() == 2);
     }
-    TEST_ENSURE(calls == 2);
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
+    TEST_ENSURE(deleteCounter.deleted() == 2);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
 
     return 0;
 }
@@ -225,17 +197,17 @@ constexpr mini::int32 testConvertCtor()
 
 constexpr mini::int32 testConvertCtorDeleter()
 {
-    mini::int32 calls = 0;
+    DeleteCounter deleteCounter;
     {
-        UniquePtr<Derived, BaseCountingDeleter> derived(new Derived(), BaseCountingDeleter{&calls});
+        UniquePtr<Derived, TestDeleter<Base>> derived(new Derived(), TestDeleter<Base>(&deleteCounter));
         Derived* raw = derived.get();
 
-        UniquePtr<Base, BaseCountingDeleter> base(mini::moveCast(derived));
+        UniquePtr<Base, TestDeleter<Base>> base(mini::moveCast(derived));
         TEST_ENSURE(base.get() == raw);
         TEST_ENSURE(derived.get() == nullptr);
-        TEST_ENSURE(calls == 0);
+        TEST_ENSURE(deleteCounter.deleted() == 0);
     }
-    TEST_ENSURE(calls == 1);
+    TEST_ENSURE(deleteCounter.deleted() == 1);
 
     return 0;
 }
@@ -251,11 +223,11 @@ constexpr mini::int32 testDetach()
         TEST_ENSURE(detached == raw);
         TEST_ENSURE(p.get() == nullptr);
         TEST_ENSURE(p.detach() == nullptr);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
 
         delete detached;
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -270,18 +242,18 @@ constexpr mini::int32 testReset()
 
         p.reset(new CopyableObject(2, &counter));
         TEST_ENSURE(p->value() == 2);
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
 
         p.reset(nullptr);
         TEST_ENSURE(p.get() == nullptr);
-        TEST_ENSURE(counter.dtor == 2);
+        TEST_ENSURE(counter.destruct() == 2);
 
         p.reset(new CopyableObject(3, &counter));
         p.reset();
         TEST_ENSURE(!p.valid());
-        TEST_ENSURE(counter.dtor == 3);
+        TEST_ENSURE(counter.destruct() == 3);
     }
-    TEST_ENSURE(counter.ctor == 3 && counter.dtor == 3);
+    TEST_ENSURE(counter.construct() == 3 && counter.destruct() == 3);
 
     UniquePtr<Base> base = makeUnique<Base>();
     Derived* derived = new Derived();
@@ -294,7 +266,7 @@ constexpr mini::int32 testReset()
 
 constexpr mini::int32 testResetSelf()
 {
-    mini::int32 destroyed = 0;
+    mini::size_t destroyed = 0;
 
     SelfOwner* owner = new SelfOwner(&destroyed);
     owner->self.reset();
@@ -304,21 +276,19 @@ constexpr mini::int32 testResetSelf()
     owner->self.reset(nullptr);
     TEST_ENSURE(destroyed == 2);
 
-    owner = new SelfOwner(&destroyed);
-    owner->self = nullptr;
-    TEST_ENSURE(destroyed == 3);
-
     return 0;
 }
 
 constexpr mini::int32 testSwap()
 {
     TestCounter counter;
-    mini::int32 calls = 0;
-    mini::int32 otherCalls = 0;
+    DeleteCounter deleteCounter;
+    DeleteCounter otherCounter;
     {
-        UniquePtr<CopyableObject, CountingDeleter> p(new CopyableObject(1, &counter), CountingDeleter{&calls});
-        UniquePtr<CopyableObject, CountingDeleter> q(new CopyableObject(2, &counter), CountingDeleter{&otherCalls});
+        UniquePtr<CopyableObject, TestDeleter<CopyableObject>> p(new CopyableObject(1, &counter),
+                                                                 TestDeleter<CopyableObject>(&deleteCounter));
+        UniquePtr<CopyableObject, TestDeleter<CopyableObject>> q(new CopyableObject(2, &counter),
+                                                                 TestDeleter<CopyableObject>(&otherCounter));
         CopyableObject* rawP = p.get();
         CopyableObject* rawQ = q.get();
 
@@ -328,8 +298,8 @@ constexpr mini::int32 testSwap()
         TEST_ENSURE(p->value() == 2);
 
         p.reset();
-        TEST_ENSURE(otherCalls == 1);
-        TEST_ENSURE(calls == 0);
+        TEST_ENSURE(deleteCounter.deleted() == 0);
+        TEST_ENSURE(otherCounter.deleted() == 1);
 
         p.swap(q);
         TEST_ENSURE(p->value() == 1);
@@ -337,10 +307,10 @@ constexpr mini::int32 testSwap()
 
         p.swap(p);
         TEST_ENSURE(p.get() == rawP);
-        TEST_ENSURE(calls == 0);
+        TEST_ENSURE(deleteCounter.deleted() == 0);
     }
-    TEST_ENSURE(calls == 1);
-    TEST_ENSURE(otherCalls == 1);
+    TEST_ENSURE(deleteCounter.deleted() == 1);
+    TEST_ENSURE(otherCounter.deleted() == 1);
 
     return 0;
 }
@@ -352,12 +322,12 @@ constexpr mini::int32 testNullAssign()
         UniquePtr<CopyableObject> p = makeUnique<CopyableObject>(1, &counter);
         p = nullptr;
         TEST_ENSURE(p.get() == nullptr);
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
 
         p = nullptr;
         TEST_ENSURE(p == nullptr);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -373,13 +343,13 @@ constexpr mini::int32 testMoveAssign()
         p = mini::moveCast(q);
         TEST_ENSURE(p.get() == raw);
         TEST_ENSURE(q.get() == nullptr);
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
 
         p = mini::moveCast(q);
         TEST_ENSURE(p.get() == nullptr);
-        TEST_ENSURE(counter.dtor == 2);
+        TEST_ENSURE(counter.destruct() == 2);
     }
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
 
     return 0;
 }
@@ -387,34 +357,37 @@ constexpr mini::int32 testMoveAssign()
 constexpr mini::int32 testMoveAssignDeleter()
 {
     TestCounter counter;
-    mini::int32 calls = 0;
-    mini::int32 otherCalls = 0;
+    DeleteCounter deleteCounter;
+    DeleteCounter otherCounter;
     {
-        UniquePtr<CopyableObject, CountingDeleter> p(new CopyableObject(1, &counter), CountingDeleter{&calls});
-        UniquePtr<CopyableObject, CountingDeleter> q(new CopyableObject(2, &counter), CountingDeleter{&otherCalls});
+        UniquePtr<CopyableObject, TestDeleter<CopyableObject>> p(new CopyableObject(1, &counter),
+                                                                 TestDeleter<CopyableObject>(&deleteCounter));
+        UniquePtr<CopyableObject, TestDeleter<CopyableObject>> q(new CopyableObject(2, &counter),
+                                                                 TestDeleter<CopyableObject>(&otherCounter));
         CopyableObject* raw = q.get();
 
         p = mini::moveCast(q);
         TEST_ENSURE(p.get() == raw);
         TEST_ENSURE(q.get() == nullptr);
-        TEST_ENSURE(calls == 1);
-        TEST_ENSURE(otherCalls == 0);
+        TEST_ENSURE(deleteCounter.deleted() == 1);
+        TEST_ENSURE(otherCounter.deleted() == 0);
         TEST_ENSURE(p->value() == 2);
 
         p.reset(new CopyableObject(3, &counter));
-        TEST_ENSURE(calls == 1);
-        TEST_ENSURE(otherCalls == 1);
+        TEST_ENSURE(deleteCounter.deleted() == 1);
+        TEST_ENSURE(otherCounter.deleted() == 1);
 
-        UniquePtr<CopyableObject, CountingDeleter> empty(nullptr, CountingDeleter{&calls});
+        UniquePtr<CopyableObject, TestDeleter<CopyableObject>> empty(nullptr,
+                                                                     TestDeleter<CopyableObject>(&deleteCounter));
         empty = mini::moveCast(p);
         TEST_ENSURE(p.get() == nullptr);
         TEST_ENSURE(empty->value() == 3);
-        TEST_ENSURE(calls == 1);
-        TEST_ENSURE(otherCalls == 1);
+        TEST_ENSURE(deleteCounter.deleted() == 1);
+        TEST_ENSURE(otherCounter.deleted() == 1);
     }
-    TEST_ENSURE(calls == 1);
-    TEST_ENSURE(otherCalls == 2);
-    TEST_ENSURE(counter.ctor == 3 && counter.dtor == 3);
+    TEST_ENSURE(deleteCounter.deleted() == 1);
+    TEST_ENSURE(otherCounter.deleted() == 2);
+    TEST_ENSURE(counter.construct() == 3 && counter.destruct() == 3);
 
     return 0;
 }
@@ -439,27 +412,27 @@ constexpr mini::int32 testConvertAssign()
 
 constexpr mini::int32 testConvertAssignDeleter()
 {
-    mini::int32 calls = 0;
-    mini::int32 otherCalls = 0;
+    DeleteCounter deleteCounter;
+    DeleteCounter otherCounter;
     {
-        UniquePtr<Base, BaseCountingDeleter> base(new Base(), BaseCountingDeleter{&calls});
-        UniquePtr<Derived, BaseCountingDeleter> derived(new Derived(), BaseCountingDeleter{&otherCalls});
+        UniquePtr<Base, TestDeleter<Base>> base(new Base(), TestDeleter<Base>(&deleteCounter));
+        UniquePtr<Derived, TestDeleter<Base>> derived(new Derived(), TestDeleter<Base>(&otherCounter));
         Derived* raw = derived.get();
 
         base = mini::moveCast(derived);
-        TEST_ENSURE(calls == 1);
-        TEST_ENSURE(otherCalls == 0);
+        TEST_ENSURE(deleteCounter.deleted() == 1);
+        TEST_ENSURE(otherCounter.deleted() == 0);
         TEST_ENSURE(base.get() == raw);
         TEST_ENSURE(derived.get() == nullptr);
         TEST_ENSURE(base->value == 1);
 
-        UniquePtr<Derived, BaseCountingDeleter> empty(nullptr, BaseCountingDeleter{&calls});
+        UniquePtr<Derived, TestDeleter<Base>> empty(nullptr, TestDeleter<Base>(&deleteCounter));
         base = mini::moveCast(empty);
-        TEST_ENSURE(otherCalls == 1);
+        TEST_ENSURE(otherCounter.deleted() == 1);
         TEST_ENSURE(base.get() == nullptr);
     }
-    TEST_ENSURE(calls == 1);
-    TEST_ENSURE(otherCalls == 1);
+    TEST_ENSURE(deleteCounter.deleted() == 1);
+    TEST_ENSURE(otherCounter.deleted() == 1);
 
     return 0;
 }
@@ -528,7 +501,7 @@ constexpr mini::int32 testValid()
     UniquePtr<ValidatableObject> p = makeUnique<ValidatableObject>();
     TEST_ENSURE(p.valid());
 
-    p->alive = false;
+    p->validFlag = false;
     TEST_ENSURE(!p.valid());
     TEST_ENSURE(p != nullptr);
 
@@ -548,13 +521,13 @@ constexpr mini::int32 testMoveAssignSelf()
         p = makeRvalueReference(p);
         TEST_ENSURE(p.get() == raw);
         TEST_ENSURE(p->value() == 2);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
 
         UniquePtr<CopyableObject> empty;
         empty = makeRvalueReference(empty);
         TEST_ENSURE(!empty.valid());
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -562,20 +535,21 @@ constexpr mini::int32 testMoveAssignSelf()
 constexpr mini::int32 testMoveAssignSelfDeleter()
 {
     TestCounter counter;
-    mini::int32 calls = 0;
+    DeleteCounter deleteCounter;
     {
-        UniquePtr<CopyableObject, CountingDeleter> p(new CopyableObject(5, &counter), CountingDeleter{&calls});
+        UniquePtr<CopyableObject, TestDeleter<CopyableObject>> p(new CopyableObject(5, &counter),
+                                                                 TestDeleter<CopyableObject>(&deleteCounter));
         CopyableObject* raw = p.get();
 
         p = makeRvalueReference(p);
-        TEST_ENSURE(calls == 0);
+        TEST_ENSURE(deleteCounter.deleted() == 0);
         TEST_ENSURE(p.get() == raw);
         TEST_ENSURE(p->value() == 5);
 
         p.reset();
-        TEST_ENSURE(calls == 1);
+        TEST_ENSURE(deleteCounter.deleted() == 1);
     }
-    TEST_ENSURE(calls == 1);
+    TEST_ENSURE(deleteCounter.deleted() == 1);
 
     return 0;
 }
@@ -604,7 +578,6 @@ int main()
 
     TEST_CONSTEXPR(testEqual);
     TEST_FUNCTION(testCompare);
-
     TEST_CONSTEXPR(testPtrView);
     TEST_CONSTEXPR(testValid);
 

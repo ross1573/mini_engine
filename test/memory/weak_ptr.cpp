@@ -20,7 +20,7 @@ struct Right {
     mini::int32 right = 4;
 };
 
-struct Both
+struct Both // NOLINT
     : Left
     , Right { };
 
@@ -229,13 +229,13 @@ constexpr mini::int32 testExpire()
             SharedPtr<CopyableObject> p = makeShared<CopyableObject>(1, &counter);
             w = p;
             TEST_ENSURE(w.valid());
-            TEST_ENSURE(counter.dtor == 0);
+            TEST_ENSURE(counter.destruct() == 0);
         }
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
         TEST_ENSURE(!w.valid());
         TEST_ENSURE(w.lock() == nullptr);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -251,22 +251,23 @@ constexpr mini::int32 testExpireAllocator()
             TestAllocator<CopyableObject> alloc(&allocCounter);
             SharedPtr<CopyableObject> p(new CopyableObject(1, &counter), mini::DefaultDeleter<CopyableObject>{}, alloc);
             SharedPtr<CopyableObject> q = mini::allocateShared<CopyableObject>(alloc, 2, &counter);
+
             w = p;
             inplace = q;
-            TEST_ENSURE(allocCounter.allocated == 2);
+            TEST_ENSURE(allocCounter.allocated() == 2);
         }
         TEST_ENSURE(!w.valid());
         TEST_ENSURE(!inplace.valid());
         TEST_ENSURE(w.lock() == nullptr);
         TEST_ENSURE(inplace.lock() == nullptr);
-        TEST_ENSURE(counter.dtor == 2);
-        TEST_ENSURE(allocCounter.allocated == 2);
+        TEST_ENSURE(counter.destruct() == 2);
+        TEST_ENSURE(allocCounter.allocated() == 2);
 
         w.reset();
-        TEST_ENSURE(allocCounter.allocated == 1);
+        TEST_ENSURE(allocCounter.allocated() == 1);
     }
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
-    TEST_ENSURE(allocCounter.allocated == 0);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
+    TEST_ENSURE(allocCounter.allocated() == 0);
 
     return 0;
 }
@@ -385,18 +386,18 @@ constexpr mini::int32 testMoveAssignSelf()
 
         p.reset();
         TEST_ENSURE(!w.valid());
-        TEST_ENSURE(counter.dtor == 1);
-        TEST_ENSURE(allocCounter.allocated == 1);
+        TEST_ENSURE(counter.destruct() == 1);
+        TEST_ENSURE(allocCounter.allocated() == 1);
 
         w = makeRvalueReference(w);
         TEST_ENSURE(!w.valid());
         TEST_ENSURE(!w.ownerEquals(WeakPtr<CopyableObject>()));
-        TEST_ENSURE(allocCounter.allocated == 1);
+        TEST_ENSURE(allocCounter.allocated() == 1);
 
         w.reset();
-        TEST_ENSURE(allocCounter.allocated == 0);
+        TEST_ENSURE(allocCounter.allocated() == 0);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -495,15 +496,15 @@ constexpr mini::int32 testLockKeepsAlive()
 
         SharedPtr<CopyableObject> locked = w.lock();
         p.reset();
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
         TEST_ENSURE(w.valid());
         TEST_ENSURE(locked->value() == 1);
 
         locked.reset();
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
         TEST_ENSURE(!w.valid());
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -552,51 +553,51 @@ constexpr mini::int32 testReleaseBlock()
         WeakPtr<CopyableObject> w = makeExpiredWeak(&counter, &allocCounter);
         TEST_ENSURE(!w.valid());
         TEST_ENSURE(w.lock() == nullptr);
-        TEST_ENSURE(counter.dtor == 1);
-        TEST_ENSURE(allocCounter.allocated == 1);
+        TEST_ENSURE(counter.destruct() == 1);
+        TEST_ENSURE(allocCounter.allocated() == 1);
 
         w = other;
         TEST_ENSURE(w.ownerEquals(other));
-        TEST_ENSURE(allocCounter.allocated == 0);
+        TEST_ENSURE(allocCounter.allocated() == 0);
 
         w = makeExpiredWeak(&counter, &allocCounter);
-        TEST_ENSURE(allocCounter.allocated == 1);
+        TEST_ENSURE(allocCounter.allocated() == 1);
         w = otherWeak;
         TEST_ENSURE(w.ownerEquals(other));
-        TEST_ENSURE(allocCounter.allocated == 0);
+        TEST_ENSURE(allocCounter.allocated() == 0);
 
         w = makeExpiredWeak(&counter, &allocCounter);
         w = WeakPtr<CopyableObject>();
         TEST_ENSURE(!w.valid());
-        TEST_ENSURE(allocCounter.allocated == 0);
+        TEST_ENSURE(allocCounter.allocated() == 0);
 
         WeakPtr<CopyableObject const> constWeak = makeExpiredWeak(&counter, &allocCounter);
-        TEST_ENSURE(allocCounter.allocated == 1);
+        TEST_ENSURE(allocCounter.allocated() == 1);
         constWeak = otherWeak;
         TEST_ENSURE(constWeak.ownerEquals(other));
-        TEST_ENSURE(allocCounter.allocated == 0);
+        TEST_ENSURE(allocCounter.allocated() == 0);
 
         constWeak = makeExpiredWeak(&counter, &allocCounter);
-        TEST_ENSURE(allocCounter.allocated == 1);
+        TEST_ENSURE(allocCounter.allocated() == 1);
         constWeak = WeakPtr<CopyableObject>(other);
         TEST_ENSURE(constWeak.ownerEquals(other));
-        TEST_ENSURE(allocCounter.allocated == 0);
+        TEST_ENSURE(allocCounter.allocated() == 0);
 
         constWeak = makeExpiredWeak(&counter, &allocCounter);
         constWeak.reset();
-        TEST_ENSURE(allocCounter.allocated == 0);
+        TEST_ENSURE(allocCounter.allocated() == 0);
 
         {
             WeakPtr<CopyableObject> scoped = makeExpiredWeak(&counter, &allocCounter);
-            TEST_ENSURE(allocCounter.allocated == 1);
+            TEST_ENSURE(allocCounter.allocated() == 1);
         }
-        TEST_ENSURE(allocCounter.allocated == 0);
+        TEST_ENSURE(allocCounter.allocated() == 0);
 
         TEST_ENSURE(other->value() == 2);
         TEST_ENSURE(otherWeak.valid());
     }
-    TEST_ENSURE(counter.ctor == 8 && counter.dtor == 8);
-    TEST_ENSURE(allocCounter.allocated == 0);
+    TEST_ENSURE(counter.construct() == 8 && counter.destruct() == 8);
+    TEST_ENSURE(allocCounter.allocated() == 0);
 
     return 0;
 }

@@ -157,15 +157,15 @@ public:
     template <typename U>
     constexpr SharedPtr(SharedPtr<U>&& other) noexcept
         requires(SharedPtrPlaceableT<U, T>);
-    template <typename U>
-    explicit constexpr SharedPtr(U* ptr) noexcept
-        requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DefaultDeleter<U>>);
     constexpr SharedPtr(nullptr_t) noexcept;
     template <NonReferenceT U>
     constexpr SharedPtr(SharedPtr<U> const& other, Pointer ptr) noexcept;
     template <NonReferenceT U>
     constexpr SharedPtr(SharedPtr<U>&& other, Pointer ptr) noexcept;
 
+    template <typename U>
+    explicit constexpr SharedPtr(U* ptr) noexcept
+        requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DefaultDeleter<U>>);
     template <typename U, typename DelArgT>
     constexpr SharedPtr(U* ptr, DelArgT&& deleter) noexcept
         requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DelArgT>);
@@ -285,18 +285,6 @@ constexpr SharedPtr<T>::SharedPtr(SharedPtr<U>&& other) noexcept
 }
 
 template <NonReferenceT T>
-template <typename U>
-constexpr SharedPtr<T>::SharedPtr(U* ptr) noexcept
-    requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DefaultDeleter<U>>)
-    : m_ptr(nullptr)
-    , m_counter(nullptr)
-{
-    if (ptr != nullptr) {
-        allocateBlock(ptr, UnboundAllocator{}, DefaultDeleter<U>{});
-    }
-}
-
-template <NonReferenceT T>
 constexpr SharedPtr<T>::SharedPtr(nullptr_t) noexcept
     : m_ptr(nullptr)
     , m_counter(nullptr)
@@ -328,6 +316,18 @@ constexpr SharedPtr<T>::SharedPtr(SharedPtr<U>&& other, Pointer ptr) noexcept
 
     other.m_ptr = nullptr;
     other.m_counter = nullptr;
+}
+
+template <NonReferenceT T>
+template <typename U>
+constexpr SharedPtr<T>::SharedPtr(U* ptr) noexcept
+    requires(SharedPtrPlaceableT<U, T> && SharedBlockPlaceableT<U, DefaultDeleter<U>>)
+    : m_ptr(nullptr)
+    , m_counter(nullptr)
+{
+    if (ptr != nullptr) {
+        allocateBlock(ptr, UnboundAllocator{}, DefaultDeleter<U>{});
+    }
 }
 
 template <NonReferenceT T>
@@ -560,14 +560,14 @@ constexpr SharedPtr<T> makeShared(Args&&... args)
 
 export template <NonReferenceT T, NonReferenceT U>
 constexpr bool operator==(SharedPtr<T> const& lhs, SharedPtr<U> const& rhs) noexcept
-    requires EqualityComparableWithT<T*, U*>
+    requires(EqualityComparableWithT<T*, U*>)
 {
     return lhs.get() == rhs.get();
 }
 
 export template <NonReferenceT T, NonReferenceT U>
 constexpr auto operator<=>(SharedPtr<T> const& lhs, SharedPtr<U> const& rhs) noexcept
-    requires ThreeWayComparableWithT<T*, U*>
+    requires(ThreeWayComparableWithT<T*, U*>)
 {
     return lhs.get() <=> rhs.get();
 }

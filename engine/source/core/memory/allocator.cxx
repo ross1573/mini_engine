@@ -57,7 +57,7 @@ struct Allocator {
     typedef T const* ConstPointer;
 
     [[nodiscard]] constexpr AllocationResult<T> allocate(size_t size) const noexcept;
-    constexpr void deallocate(Pointer loc, size_t size) const noexcept;
+    constexpr void deallocate(Pointer ptr, size_t size) const noexcept;
 
 private:
     template <typename... Args>

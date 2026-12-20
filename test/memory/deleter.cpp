@@ -30,7 +30,7 @@ constexpr mini::int32 testDefaultDeleter()
     DefaultDeleter<CopyableObject> copied = deleter;
     copied(new CopyableObject(2, &counter));
 
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
 
     return 0;
 }
@@ -61,7 +61,7 @@ constexpr mini::int32 testDefaultDeleterPolymorphic()
     deleter(new Derived(&counter));
     deleter(new Base());
 
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -77,7 +77,7 @@ constexpr mini::int32 testDefaultDeleterConvert()
     DefaultDeleter<CopyableObject const> constDeleter = DefaultDeleter<CopyableObject>{};
     constDeleter(new CopyableObject const(1, &counter));
 
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
 
     return 0;
 }
@@ -92,7 +92,7 @@ constexpr mini::int32 testDefaultDeleterQualified()
     DefaultDeleter<OveralignedObject> overalignedDeleter;
     overalignedDeleter(new OveralignedObject(2, &counter));
 
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
 
     return 0;
 }

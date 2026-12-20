@@ -18,12 +18,6 @@ struct Derived : Base {
 
 struct Other : Base { };
 
-struct ValidatableObject {
-    bool alive = true;
-
-    [[nodiscard]] constexpr bool valid() const noexcept { return alive; }
-};
-
 constexpr mini::int32 testCtor()
 {
     Derived object;
@@ -149,7 +143,7 @@ constexpr mini::int32 testValid()
     PtrView<ValidatableObject> view(&object);
     TEST_ENSURE(view.valid());
 
-    object.alive = false;
+    object.validFlag = false;
     TEST_ENSURE(!view.valid());
     TEST_ENSURE(view != nullptr);
 
@@ -240,7 +234,6 @@ mini::int32 testReinterpretCast()
 constexpr mini::int32 testNonOwning()
 {
     TestCounter counter;
-
     CopyableObject object(3, &counter);
     {
         PtrView<CopyableObject> view(&object);
@@ -257,7 +250,7 @@ constexpr mini::int32 testNonOwning()
         copied = nullptr;
     }
     TEST_ENSURE(object.value() == 5);
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 1);
 
     return 0;
 }

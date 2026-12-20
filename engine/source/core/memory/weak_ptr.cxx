@@ -50,11 +50,9 @@ public:
     constexpr void swap(WeakPtr& other) noexcept;
 
     template <NonReferenceT U>
-    [[nodiscard]] constexpr bool ownerEquals(WeakPtr<U> const& other) const noexcept
-        requires(EqualityComparableWithT<T*, U*>);
+    [[nodiscard]] constexpr bool ownerEquals(WeakPtr<U> const& other) const noexcept;
     template <NonReferenceT U>
-    [[nodiscard]] constexpr bool ownerEquals(SharedPtr<U> const& other) const noexcept
-        requires(EqualityComparableWithT<T*, U*>);
+    [[nodiscard]] constexpr bool ownerEquals(SharedPtr<U> const& other) const noexcept;
 
     constexpr WeakPtr& operator=(WeakPtr const& other) noexcept;
     constexpr WeakPtr& operator=(WeakPtr&& other) noexcept;
@@ -179,7 +177,6 @@ constexpr void WeakPtr<T>::swap(WeakPtr& other) noexcept
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr bool WeakPtr<T>::ownerEquals(WeakPtr<U> const& other) const noexcept
-    requires(EqualityComparableWithT<T*, U*>)
 {
     return m_counter == other.m_counter;
 }
@@ -187,7 +184,6 @@ constexpr bool WeakPtr<T>::ownerEquals(WeakPtr<U> const& other) const noexcept
 template <NonReferenceT T>
 template <NonReferenceT U>
 constexpr bool WeakPtr<T>::ownerEquals(SharedPtr<U> const& other) const noexcept
-    requires(EqualityComparableWithT<T*, U*>)
 {
     return m_counter == other.m_counter;
 }

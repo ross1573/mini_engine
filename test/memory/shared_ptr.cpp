@@ -11,13 +11,50 @@ using mini::SharedPtr;
 using mini::staticCast;
 using mini::WeakPtr;
 
-struct CountingDeleter {
-    static inline mini::int32 calls = 0;
+struct TrackedCounter {
+private:
+    mini::size_t m_alive = 0;
+    mini::size_t m_deleted = 0;
 
-    void operator()(CopyableObject* ptr) noexcept
+    friend struct TrackedDeleter;
+
+public:
+    constexpr TrackedCounter() noexcept = default;
+    constexpr ~TrackedCounter() noexcept { ASSERT(m_alive == 0, "{} alive deleter found", m_alive); }
+
+    [[nodiscard]] constexpr mini::size_t alive() const noexcept { return m_alive; }
+    [[nodiscard]] constexpr mini::size_t deleted() const noexcept { return m_deleted; }
+
+    TrackedCounter(TrackedCounter const&) = delete;
+    TrackedCounter& operator=(TrackedCounter const&) = delete;
+};
+
+struct TrackedDeleter {
+private:
+    TrackedCounter* m_counter;
+
+public:
+    constexpr TrackedDeleter(TrackedCounter* counter) noexcept
+        : m_counter(counter)
     {
-        ++calls;
+        ASSERT(m_counter, "tracked deleter requires counter object");
+        ++m_counter->m_alive;
+    }
+
+    constexpr TrackedDeleter(TrackedDeleter const& other) noexcept
+        : m_counter(other.m_counter)
+    {
+        ++m_counter->m_alive;
+    }
+
+    constexpr ~TrackedDeleter() { --m_counter->m_alive; }
+
+    constexpr TrackedDeleter& operator=(TrackedDeleter const&) noexcept = default;
+
+    constexpr void operator()(CopyableObject* ptr) const noexcept
+    {
         delete ptr;
+        ++m_counter->m_deleted;
     }
 };
 
@@ -48,51 +85,6 @@ struct PlainDerived : PlainBase {
     constexpr ~PlainDerived() { }
 };
 
-struct BaseDeleter {
-    mini::int32* calls = nullptr;
-
-    constexpr void operator()(Base* ptr) const noexcept
-    {
-        ++*calls;
-        delete ptr;
-    }
-};
-
-struct TrackedDeleter {
-    mini::int32* alive = nullptr;
-    mini::int32* calls = nullptr;
-
-    constexpr TrackedDeleter(mini::int32* aliveCount, mini::int32* callCount) noexcept
-        : alive(aliveCount)
-        , calls(callCount)
-    {
-        ++*alive;
-    }
-
-    constexpr TrackedDeleter(TrackedDeleter const& other) noexcept
-        : alive(other.alive)
-        , calls(other.calls)
-    {
-        ++*alive;
-    }
-
-    constexpr ~TrackedDeleter() { --*alive; }
-
-    constexpr TrackedDeleter& operator=(TrackedDeleter const&) noexcept = default;
-
-    constexpr void operator()(CopyableObject* ptr) const noexcept
-    {
-        ++*calls;
-        delete ptr;
-    }
-};
-
-struct ValidatableObject {
-    bool alive = true;
-
-    [[nodiscard]] constexpr bool valid() const noexcept { return alive; }
-};
-
 struct Node {
     SharedPtr<Node> next;
     mini::int32 value = 0;
@@ -108,7 +100,7 @@ struct Right {
     mini::int32 right = 4;
 };
 
-struct Both
+struct Both // NOLINT
     : Left
     , Right { };
 
@@ -118,13 +110,14 @@ constexpr mini::int32 testPointerCtor()
     {
         SharedPtr<CopyableObject> p(new CopyableObject(2, &counter));
         SharedPtr<CopyableObject> p2(new CopyableObject(3, &counter), mini::DefaultDeleter<CopyableObject>{});
+
         TEST_ENSURE(p->value() == 2);
         TEST_ENSURE((*p).value() == 2);
         TEST_ENSURE(p2->value() == 3);
         TEST_ENSURE(p.valid() && p2.valid());
         TEST_ENSURE(!p.ownerEquals(p2));
     }
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
 
     return 0;
 }
@@ -132,14 +125,16 @@ constexpr mini::int32 testPointerCtor()
 constexpr mini::int32 testNullPointerCtor()
 {
     AllocCounter allocCounter;
-    mini::int32 calls = 0;
+    DeleteCounter deleteCounter;
     {
         SharedPtr<Base> null(nullptr);
         SharedPtr<Base> typed(static_cast<Base*>(nullptr));
         SharedPtr<Base> derived(static_cast<Derived*>(nullptr));
-        SharedPtr<Base> deleted(static_cast<Base*>(nullptr), BaseDeleter{&calls});
-        SharedPtr<Base> derivedDeleted(static_cast<Derived*>(nullptr), BaseDeleter{&calls});
-        SharedPtr<Base> allocated(static_cast<Base*>(nullptr), BaseDeleter{&calls}, TestAllocator<Base>(&allocCounter));
+        SharedPtr<Base> deleted(static_cast<Base*>(nullptr), TestDeleter<Base>(&deleteCounter));
+        SharedPtr<Base> derivedDeleted(static_cast<Derived*>(nullptr), TestDeleter<Base>(&deleteCounter));
+        SharedPtr<Base> allocated(static_cast<Base*>(nullptr),
+                                  TestDeleter<Base>(&deleteCounter),
+                                  TestAllocator<Base>(&allocCounter));
 
         TEST_ENSURE(!null.valid() && null.get() == nullptr && null == nullptr);
         TEST_ENSURE(!typed.valid() && typed.get() == nullptr && typed == nullptr);
@@ -158,26 +153,26 @@ constexpr mini::int32 testNullPointerCtor()
         WeakPtr<Base> weak = deleted;
         TEST_ENSURE(!weak.valid());
         TEST_ENSURE(weak.lock() == nullptr);
-        TEST_ENSURE(allocCounter.allocated == 0);
+        TEST_ENSURE(allocCounter.allocated() == 0);
     }
-    TEST_ENSURE(calls == 0);
+    TEST_ENSURE(deleteCounter.deleted() == 0);
 
     return 0;
 }
 
 constexpr mini::int32 testDerivedDeleter()
 {
-    mini::int32 calls = 0;
+    DeleteCounter deleteCounter;
     {
-        SharedPtr<Base> base(new Derived(), BaseDeleter{&calls});
+        SharedPtr<Base> base(new Derived(), TestDeleter<Base>(&deleteCounter));
         TEST_ENSURE(base->value == 1);
         TEST_ENSURE(dynamicCast<Derived>(base).valid());
 
-        base.reset(new Other(), BaseDeleter{&calls});
-        TEST_ENSURE(calls == 1);
+        base.reset(new Other(), TestDeleter<Base>(&deleteCounter));
+        TEST_ENSURE(deleteCounter.deleted() == 1);
         TEST_ENSURE(dynamicCast<Other>(base).valid());
     }
-    TEST_ENSURE(calls == 2);
+    TEST_ENSURE(deleteCounter.deleted() == 2);
 
     return 0;
 }
@@ -185,38 +180,38 @@ constexpr mini::int32 testDerivedDeleter()
 constexpr mini::int32 testDeleterLifetime()
 {
     TestCounter counter;
-    mini::int32 alive = 0;
-    mini::int32 calls = 0;
+    TrackedCounter trackedCounter;
     {
-        SharedPtr<CopyableObject> p(new CopyableObject(1, &counter), TrackedDeleter(&alive, &calls));
-        TEST_ENSURE(alive == 1);
-        TEST_ENSURE(calls == 0);
+        SharedPtr<CopyableObject> p(new CopyableObject(1, &counter), TrackedDeleter(&trackedCounter));
+        TEST_ENSURE(trackedCounter.alive() == 1);
+        TEST_ENSURE(trackedCounter.deleted() == 0);
 
         SharedPtr<CopyableObject> copied = p;
-        TEST_ENSURE(alive == 1);
+        TEST_ENSURE(trackedCounter.alive() == 1);
 
         p.reset();
-        TEST_ENSURE(calls == 0);
-        copied.reset();
-        TEST_ENSURE(calls == 1);
-        TEST_ENSURE(counter.dtor == 1);
-        TEST_ENSURE(alive == 0);
+        TEST_ENSURE(trackedCounter.deleted() == 0);
 
-        TrackedDeleter deleter(&alive, &calls);
+        copied.reset();
+        TEST_ENSURE(counter.destruct() == 1);
+        TEST_ENSURE(trackedCounter.deleted() == 1);
+        TEST_ENSURE(trackedCounter.alive() == 0);
+
+        TrackedDeleter deleter(&trackedCounter);
         p.reset(new CopyableObject(2, &counter), deleter);
-        TEST_ENSURE(alive == 2);
+        TEST_ENSURE(trackedCounter.alive() == 2);
 
         WeakPtr<CopyableObject> weak = p;
         p.reset();
-        TEST_ENSURE(calls == 2);
-        TEST_ENSURE(counter.dtor == 2);
+        TEST_ENSURE(trackedCounter.deleted() == 2);
+        TEST_ENSURE(counter.destruct() == 2);
 
         weak.reset();
-        TEST_ENSURE(alive == 1);
+        TEST_ENSURE(trackedCounter.alive() == 1);
     }
-    TEST_ENSURE(alive == 0);
-    TEST_ENSURE(calls == 2);
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
+    TEST_ENSURE(trackedCounter.alive() == 0);
+    TEST_ENSURE(trackedCounter.deleted() == 2);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
 
     return 0;
 }
@@ -229,18 +224,12 @@ constexpr mini::int32 testMakeShared()
         TEST_ENSURE(p.valid());
         TEST_ENSURE((*p).value() == 1);
         TEST_ENSURE(p->value() == 1);
-        TEST_ENSURE(counter.ctor == 1);
+        TEST_ENSURE(counter.construct() == 1);
+
+        SharedPtr<NoDefaultObject> noDefault = makeShared<NoDefaultObject>(3, &counter);
+        TEST_ENSURE(noDefault->value() == 3);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
-
-    return 0;
-}
-
-constexpr mini::int32 testMakeSharedPolicy()
-{
-    TestCounter counter;
-    SharedPtr<NoDefaultObject> noDefault = makeShared<NoDefaultObject>(3, &counter);
-    TEST_ENSURE(noDefault->value() == 3);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
 
     return 0;
 }
@@ -267,20 +256,23 @@ constexpr mini::int32 testMakeSharedForwarding()
     {
         SharedPtr<MoveOnlyObject> moveOnly = makeShared<MoveOnlyObject>(MoveOnlyObject(3, &counter));
         TEST_ENSURE(moveOnly->value() == 3);
-        TEST_ENSURE(counter.moveCtor == 1);
-        TEST_ENSURE(counter.copyCtor == 0);
+        TEST_ENSURE(counter.moveConstruct() == 1);
+        TEST_ENSURE(counter.copyConstruct() == 0);
 
         CopyableObject source(4, &counter);
         SharedPtr<CopyableObject> copied = makeShared<CopyableObject>(source);
         TEST_ENSURE(copied->value() == 4);
-        TEST_ENSURE(counter.copyCtor == 1);
+        TEST_ENSURE(counter.copyConstruct() == 1);
 
         SharedPtr<CopyableObject> moved = makeShared<CopyableObject>(mini::moveCast(source));
         TEST_ENSURE(moved->value() == 4);
-        TEST_ENSURE(counter.moveCtor == 2);
-        TEST_ENSURE(counter.copyCtor == 1);
+        TEST_ENSURE(counter.moveConstruct() == 2);
+        TEST_ENSURE(counter.copyConstruct() == 1);
     }
-    TEST_ENSURE(counter.ctor == 2 && counter.copyCtor == 1 && counter.moveCtor == 2 && counter.dtor == 5);
+    TEST_ENSURE(counter.construct() == 2);
+    TEST_ENSURE(counter.copyConstruct() == 1);
+    TEST_ENSURE(counter.moveConstruct() == 2);
+    TEST_ENSURE(counter.destruct() == 5);
 
     return 0;
 }
@@ -297,9 +289,9 @@ constexpr mini::int32 testCopyCtor()
         }
         TEST_ENSURE(copied.equals(p) && copied.ownerEquals(p));
         TEST_ENSURE(copied->value() == 1);
-        TEST_ENSURE(counter.copyCtor == 0 && counter.moveCtor == 0 && counter.dtor == 0);
+        TEST_ENSURE(counter.copyConstruct() == 0 && counter.moveConstruct() == 0 && counter.destruct() == 0);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -315,9 +307,9 @@ constexpr mini::int32 testMoveCtor()
         TEST_ENSURE(moved.equals(p) && moved.ownerEquals(p));
         TEST_ENSURE(!copied.valid());
         TEST_ENSURE(copied == nullptr);
-        TEST_ENSURE(counter.copyCtor == 0 && counter.moveCtor == 0);
+        TEST_ENSURE(counter.copyConstruct() == 0 && counter.moveConstruct() == 0);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -337,7 +329,7 @@ constexpr mini::int32 testConvertCtor()
         TEST_ENSURE(convertedMove.ownerEquals(p));
         TEST_ENSURE(!moved.valid());
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -353,18 +345,18 @@ constexpr mini::int32 testRefCount()
             p3.reset();
             TEST_ENSURE(!p3.valid());
             TEST_ENSURE(p2->value() == 1);
-            TEST_ENSURE(counter.dtor == 0);
+            TEST_ENSURE(counter.destruct() == 0);
         }
         TEST_ENSURE(p->value() == 1);
 
         SharedPtr<CopyableObject> p4 = mini::moveCast(p);
         TEST_ENSURE(p4->value() == 1);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
 
         p4.reset();
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -377,17 +369,17 @@ constexpr mini::int32 testReset()
 
         p.reset(new CopyableObject(4, &counter));
         TEST_ENSURE(p->value() == 4);
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
 
         p.reset();
         TEST_ENSURE(!p.valid());
-        TEST_ENSURE(counter.dtor == 2);
+        TEST_ENSURE(counter.destruct() == 2);
 
         p.reset();
         TEST_ENSURE(!p.valid());
-        TEST_ENSURE(counter.dtor == 2);
+        TEST_ENSURE(counter.destruct() == 2);
     }
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
 
     return 0;
 }
@@ -395,26 +387,26 @@ constexpr mini::int32 testReset()
 mini::int32 testResetDeleter()
 {
     TestCounter counter;
-    CountingDeleter::calls = 0;
+    DeleteCounter deleteCounter;
     {
-        SharedPtr<CopyableObject> p(new CopyableObject(5, &counter), CountingDeleter{});
+        SharedPtr<CopyableObject> p(new CopyableObject(5, &counter), TestDeleter<CopyableObject>(&deleteCounter));
         SharedPtr<CopyableObject> p2 = p;
 
-        p.reset(new CopyableObject(4, &counter), CountingDeleter{});
-        TEST_ENSURE(CountingDeleter::calls == 0);
+        p.reset(new CopyableObject(4, &counter), TestDeleter<CopyableObject>(&deleteCounter));
+        TEST_ENSURE(deleteCounter.deleted() == 0);
         TEST_ENSURE(p->value() == 4);
         TEST_ENSURE(p2->value() == 5);
 
         p2.reset();
-        TEST_ENSURE(CountingDeleter::calls == 1);
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(deleteCounter.deleted() == 1);
+        TEST_ENSURE(counter.destruct() == 1);
 
         p.reset(new CopyableObject(6, &counter));
-        TEST_ENSURE(CountingDeleter::calls == 2);
+        TEST_ENSURE(deleteCounter.deleted() == 2);
         TEST_ENSURE(p->value() == 6);
     }
-    TEST_ENSURE(counter.ctor == 3 && counter.dtor == 3);
-    TEST_ENSURE(CountingDeleter::calls == 2);
+    TEST_ENSURE(counter.construct() == 3 && counter.destruct() == 3);
+    TEST_ENSURE(deleteCounter.deleted() == 2);
 
     return 0;
 }
@@ -423,7 +415,7 @@ constexpr mini::int32 testResetNull()
 {
     TestCounter counter;
     AllocCounter allocCounter;
-    mini::int32 calls = 0;
+    DeleteCounter deleteCounter;
     {
         SharedPtr<CopyableObject> p = makeShared<CopyableObject>(1, &counter);
         WeakPtr<CopyableObject> weak = p;
@@ -432,13 +424,13 @@ constexpr mini::int32 testResetNull()
         TEST_ENSURE(!p.valid() && p.get() == nullptr);
         TEST_ENSURE(p.ownerEquals(SharedPtr<CopyableObject>()));
         TEST_ENSURE(!weak.valid());
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
 
         p = makeShared<CopyableObject>(2, &counter);
         p.reset(static_cast<CopyableObject*>(nullptr), DefaultDeleter<CopyableObject>{});
         TEST_ENSURE(!p.valid() && p.get() == nullptr);
         TEST_ENSURE(p.ownerEquals(SharedPtr<CopyableObject>()));
-        TEST_ENSURE(counter.dtor == 2);
+        TEST_ENSURE(counter.destruct() == 2);
 
         p = makeShared<CopyableObject>(3, &counter);
         p.reset(static_cast<CopyableObject*>(nullptr),
@@ -446,21 +438,21 @@ constexpr mini::int32 testResetNull()
                 TestAllocator<CopyableObject>(&allocCounter));
         TEST_ENSURE(!p.valid() && p.get() == nullptr);
         TEST_ENSURE(p.ownerEquals(SharedPtr<CopyableObject>()));
-        TEST_ENSURE(counter.dtor == 3);
-        TEST_ENSURE(allocCounter.allocated == 0);
+        TEST_ENSURE(counter.destruct() == 3);
+        TEST_ENSURE(allocCounter.allocated() == 0);
 
-        SharedPtr<Base> base(new Derived(), BaseDeleter{&calls});
-        base.reset(static_cast<Derived*>(nullptr), BaseDeleter{&calls});
-        TEST_ENSURE(calls == 1);
+        SharedPtr<Base> base(new Derived(), TestDeleter<Base>(&deleteCounter));
+        base.reset(static_cast<Derived*>(nullptr), TestDeleter<Base>(&deleteCounter));
+        TEST_ENSURE(deleteCounter.deleted() == 1);
         TEST_ENSURE(!base.valid() && base.get() == nullptr);
         TEST_ENSURE(base.ownerEquals(SharedPtr<Base>()));
 
-        base.reset(static_cast<Base*>(nullptr), BaseDeleter{&calls}, TestAllocator<Base>(&allocCounter));
+        base.reset(static_cast<Base*>(nullptr), TestDeleter<Base>(&deleteCounter), TestAllocator<Base>(&allocCounter));
         TEST_ENSURE(!base.valid());
         TEST_ENSURE(base.ownerEquals(SharedPtr<Base>()));
     }
-    TEST_ENSURE(calls == 1);
-    TEST_ENSURE(counter.ctor == 3 && counter.dtor == 3);
+    TEST_ENSURE(deleteCounter.deleted() == 1);
+    TEST_ENSURE(counter.construct() == 3 && counter.destruct() == 3);
 
     return 0;
 }
@@ -474,9 +466,9 @@ constexpr mini::int32 testNullAssign()
         p = nullptr;
         TEST_ENSURE(!p.valid());
         TEST_ENSURE(p == nullptr);
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -496,14 +488,14 @@ constexpr mini::int32 testCopyAssign()
         TEST_ENSURE(p->value() == 8);
 
         old.reset();
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
 
         p = makeLvalueReference(p);
         TEST_ENSURE(p.valid());
         TEST_ENSURE(p->value() == 8);
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
     }
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
 
     return 0;
 }
@@ -518,13 +510,13 @@ constexpr mini::int32 testMoveAssign()
         p = mini::moveCast(p2);
         TEST_ENSURE(p->value() == 8);
         TEST_ENSURE(!p2.valid());
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
 
         p = mini::moveCast(p2);
         TEST_ENSURE(!p.valid());
-        TEST_ENSURE(counter.dtor == 2);
+        TEST_ENSURE(counter.destruct() == 2);
     }
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
 
     return 0;
 }
@@ -543,7 +535,7 @@ constexpr mini::int32 testConvertAssign()
         constPtr = mini::moveCast(p2);
         TEST_ENSURE(!p2.valid());
         TEST_ENSURE(constPtr->value() == 8);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
 
         SharedPtr<CopyableObject> shared = p;
         SharedPtr<CopyableObject const> sameOwner = p;
@@ -553,12 +545,12 @@ constexpr mini::int32 testConvertAssign()
 
         p.reset();
         TEST_ENSURE(sameOwner->value() == 7);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
 
         sameOwner.reset();
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
     }
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
 
     return 0;
 }
@@ -577,9 +569,9 @@ constexpr mini::int32 testSwap()
         TEST_ENSURE(rhs.ownerEquals(p));
         TEST_ENSURE(lhs->value() == 8);
         TEST_ENSURE(rhs->value() == 7);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
     }
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
 
     return 0;
 }
@@ -592,23 +584,23 @@ constexpr mini::int32 testAllocatorCtor()
         TestAllocator<CopyableObject> alloc(&allocCounter);
         SharedPtr<CopyableObject> p(new CopyableObject(1, &counter), mini::DefaultDeleter<CopyableObject>{}, alloc);
         TEST_ENSURE(p->value() == 1);
-        TEST_ENSURE(allocCounter.allocated == 1);
+        TEST_ENSURE(allocCounter.allocated() == 1);
 
         WeakPtr<CopyableObject> weak = p;
         SharedPtr<CopyableObject> copied = p;
         p.reset();
         TEST_ENSURE(copied->value() == 1);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
 
         copied.reset();
         TEST_ENSURE(!weak.valid());
-        TEST_ENSURE(counter.dtor == 1);
-        TEST_ENSURE(allocCounter.allocated == 1);
+        TEST_ENSURE(counter.destruct() == 1);
+        TEST_ENSURE(allocCounter.allocated() == 1);
 
         weak.reset();
-        TEST_ENSURE(allocCounter.allocated == 0);
+        TEST_ENSURE(allocCounter.allocated() == 0);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -621,23 +613,23 @@ constexpr mini::int32 testAllocateShared()
         SharedPtr<CopyableObject> p =
             allocateShared<CopyableObject>(TestAllocator<CopyableObject>(&allocCounter), 1, &counter);
         TEST_ENSURE(p->value() == 1);
-        TEST_ENSURE(allocCounter.allocated == 1);
+        TEST_ENSURE(allocCounter.allocated() == 1);
 
         WeakPtr<CopyableObject> weak = p;
         SharedPtr<CopyableObject> copied = p;
         p.reset();
         TEST_ENSURE(copied->value() == 1);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
 
         copied.reset();
         TEST_ENSURE(!weak.valid());
-        TEST_ENSURE(counter.dtor == 1);
-        TEST_ENSURE(allocCounter.allocated == 1);
+        TEST_ENSURE(counter.destruct() == 1);
+        TEST_ENSURE(allocCounter.allocated() == 1);
 
         weak.reset();
-        TEST_ENSURE(allocCounter.allocated == 0);
+        TEST_ENSURE(allocCounter.allocated() == 0);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -654,14 +646,14 @@ constexpr mini::int32 testResetAllocator()
         p.reset(new CopyableObject(4, &counter), mini::DefaultDeleter<CopyableObject>{}, alloc);
         TEST_ENSURE(p->value() == 4);
         TEST_ENSURE(!weak.valid());
-        TEST_ENSURE(counter.dtor == 1);
-        TEST_ENSURE(allocCounter.allocated == 2);
+        TEST_ENSURE(counter.destruct() == 1);
+        TEST_ENSURE(allocCounter.allocated() == 2);
 
         weak.reset();
-        TEST_ENSURE(allocCounter.allocated == 1);
+        TEST_ENSURE(allocCounter.allocated() == 1);
     }
-    TEST_ENSURE(counter.ctor == 2 && counter.dtor == 2);
-    TEST_ENSURE(allocCounter.allocated == 0);
+    TEST_ENSURE(counter.construct() == 2 && counter.destruct() == 2);
+    TEST_ENSURE(allocCounter.allocated() == 0);
 
     return 0;
 }
@@ -679,11 +671,11 @@ mini::int32 testCustomAllocator()
 
         p.reset(new CopyableObject(3, &counter), DefaultDeleter<CopyableObject>{}, alloc);
         TEST_ENSURE(p->value() == 3);
-        TEST_ENSURE(counter.dtor == 1);
-        TEST_ENSURE(allocCounter.allocated == 2);
+        TEST_ENSURE(counter.destruct() == 1);
+        TEST_ENSURE(allocCounter.allocated() == 2);
     }
-    TEST_ENSURE(counter.ctor == 3 && counter.dtor == 3);
-    TEST_ENSURE(allocCounter.allocated == 0);
+    TEST_ENSURE(counter.construct() == 3 && counter.destruct() == 3);
+    TEST_ENSURE(allocCounter.allocated() == 0);
 
     return 0;
 }
@@ -704,13 +696,13 @@ mini::int32 testAliasCtor()
         TEST_ENSURE(*member == 1);
 
         owner.reset();
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
         TEST_ENSURE(*member == 1);
 
         member.reset();
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -747,12 +739,12 @@ constexpr mini::int32 testAliasMoveCtor()
         TEST_ENSURE(!owner.valid());
         TEST_ENSURE(movedAlias.get() == resource);
         TEST_ENSURE(*movedAlias == 9);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
 
         movedAlias.reset();
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -836,7 +828,7 @@ mini::int32 testReinterpretCast()
         TEST_ENSURE(moved.equals(derived));
         TEST_ENSURE(!base.valid());
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -860,30 +852,30 @@ constexpr mini::int32 testNonVirtualDerivedPointer()
     {
         SharedPtr<PlainBase> p(new PlainDerived(&counter));
         TEST_ENSURE(p->value == 1);
-        TEST_ENSURE(counter.ctor == 1 && counter.dtor == 0);
+        TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 0);
 
         p.reset();
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
 
         p.reset(new PlainDerived(&counter));
         SharedPtr<PlainBase> copied = p;
         p.reset();
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
         copied.reset();
-        TEST_ENSURE(counter.dtor == 2);
+        TEST_ENSURE(counter.destruct() == 2);
 
         p = makeShared<PlainDerived>(&counter);
         TEST_ENSURE(p->value == 1);
         p.reset();
-        TEST_ENSURE(counter.dtor == 3);
+        TEST_ENSURE(counter.destruct() == 3);
 
         SharedPtr<PlainDerived> derived = makeShared<PlainDerived>(&counter);
         SharedPtr<PlainBase> base = mini::moveCast(derived);
         TEST_ENSURE(!derived.valid());
         base.reset();
-        TEST_ENSURE(counter.dtor == 4);
+        TEST_ENSURE(counter.destruct() == 4);
     }
-    TEST_ENSURE(counter.ctor == 4 && counter.dtor == 4);
+    TEST_ENSURE(counter.construct() == 4 && counter.destruct() == 4);
 
     return 0;
 }
@@ -954,7 +946,26 @@ constexpr mini::int32 testOwnerEqualsUnrelated()
     return 0;
 }
 
-mini::int32 testNullCompare()
+mini::int32 testCompare()
+{
+    SharedPtr<Derived> derived = makeShared<Derived>();
+    SharedPtr<Base> base = derived;
+    SharedPtr<Base> otherBase = makeShared<Derived>();
+
+    TEST_ENSURE((base <=> derived) == 0);
+    TEST_ENSURE((derived <=> base) == 0);
+    TEST_ENSURE((otherBase <=> derived) != 0);
+    TEST_ENSURE((otherBase < derived) != (otherBase > derived));
+    TEST_ENSURE((otherBase < derived) == (derived > otherBase));
+
+    SharedPtr<Base const> constBase = base;
+    TEST_ENSURE((constBase <=> derived) == 0);
+    TEST_ENSURE(constBase <= derived && constBase >= derived);
+
+    return 0;
+}
+
+mini::int32 testCompareNullPtr()
 {
     TestCounter counter;
     SharedPtr<CopyableObject> empty;
@@ -971,25 +982,6 @@ mini::int32 testNullCompare()
     TEST_ENSURE((p < nullptr) != (p > nullptr));
     TEST_ENSURE((nullptr < p) == (p > nullptr));
     TEST_ENSURE(((nullptr <=> p) < 0) == ((p <=> nullptr) > 0));
-
-    return 0;
-}
-
-mini::int32 testCompare()
-{
-    SharedPtr<Derived> derived = makeShared<Derived>();
-    SharedPtr<Base> base = derived;
-    SharedPtr<Base> otherBase = makeShared<Derived>();
-
-    TEST_ENSURE((base <=> derived) == 0);
-    TEST_ENSURE((derived <=> base) == 0);
-    TEST_ENSURE((otherBase <=> derived) != 0);
-    TEST_ENSURE((otherBase < derived) != (otherBase > derived));
-    TEST_ENSURE((otherBase < derived) == (derived > otherBase));
-
-    SharedPtr<Base const> constBase = base;
-    TEST_ENSURE((constBase <=> derived) == 0);
-    TEST_ENSURE(constBase <= derived && constBase >= derived);
 
     return 0;
 }
@@ -1020,7 +1012,7 @@ constexpr mini::int32 testValid()
     TEST_ENSURE(p.valid());
     TEST_ENSURE(p != nullptr);
 
-    p->alive = false;
+    p->validFlag = false;
     TEST_ENSURE(!p.valid());
     TEST_ENSURE(p != nullptr);
     TEST_ENSURE(p.get() != nullptr);
@@ -1064,17 +1056,17 @@ constexpr mini::int32 testAssignEmpty()
         p = empty;
         TEST_ENSURE(!p.valid());
         TEST_ENSURE(p.ownerEquals(empty));
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
 
         SharedPtr<CopyableObject const> constPtr = makeShared<CopyableObject>(2, &counter);
         constPtr = empty;
         TEST_ENSURE(!constPtr.valid());
-        TEST_ENSURE(counter.dtor == 2);
+        TEST_ENSURE(counter.destruct() == 2);
 
         constPtr = makeShared<CopyableObject>(3, &counter);
         constPtr = SharedPtr<CopyableObject>();
         TEST_ENSURE(!constPtr.valid());
-        TEST_ENSURE(counter.dtor == 3);
+        TEST_ENSURE(counter.destruct() == 3);
 
         SharedPtr<CopyableObject> other;
         other = empty;
@@ -1082,7 +1074,7 @@ constexpr mini::int32 testAssignEmpty()
         constPtr = empty;
         TEST_ENSURE(!constPtr.valid());
     }
-    TEST_ENSURE(counter.ctor == 3 && counter.dtor == 3);
+    TEST_ENSURE(counter.construct() == 3 && counter.destruct() == 3);
 
     return 0;
 }
@@ -1107,9 +1099,9 @@ constexpr mini::int32 testSwapEmpty()
         empty.swap(other);
         TEST_ENSURE(!empty.valid());
         TEST_ENSURE(!other.valid());
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -1133,17 +1125,17 @@ mini::int32 testResetEmpty()
                       DefaultDeleter<CopyableObject>{},
                       TestAllocator<CopyableObject>(&allocCounter));
         TEST_ENSURE(counted->value() == 3);
-        TEST_ENSURE(allocCounter.allocated == 1);
+        TEST_ENSURE(allocCounter.allocated() == 1);
 
         SharedPtr<CopyableObject> empty;
         empty = nullptr;
         TEST_ENSURE(!empty.valid());
         empty.reset();
         TEST_ENSURE(!empty.valid());
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
     }
-    TEST_ENSURE(counter.ctor == 3 && counter.dtor == 3);
-    TEST_ENSURE(allocCounter.allocated == 0);
+    TEST_ENSURE(counter.construct() == 3 && counter.destruct() == 3);
+    TEST_ENSURE(allocCounter.allocated() == 0);
 
     return 0;
 }
@@ -1171,7 +1163,7 @@ constexpr mini::int32 testMoveAssignSelf()
         p = makeRvalueReference(p);
         TEST_ENSURE(p.valid());
         TEST_ENSURE(p->value() == 8);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
 
         SharedPtr<CopyableObject> other = p;
         CopyableObject* raw = p.get();
@@ -1182,7 +1174,7 @@ constexpr mini::int32 testMoveAssignSelf()
         other.reset();
         TEST_ENSURE(p.valid());
         TEST_ENSURE(p->value() == 8);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
 
         SharedPtr<CopyableObject> empty;
         empty = makeRvalueReference(empty);
@@ -1193,9 +1185,9 @@ constexpr mini::int32 testMoveAssignSelf()
         TEST_ENSURE(weak.valid());
         p.reset();
         TEST_ENSURE(!weak.valid());
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -1272,20 +1264,20 @@ constexpr mini::int32 testMoveAssignFromOwnedMember()
 
 constexpr mini::int32 testLvalueDeleter()
 {
-    mini::int32 calls = 0;
+    DeleteCounter deleteCounter;
     {
-        BaseDeleter deleter{&calls};
+        TestDeleter<Base> deleter(&deleteCounter);
         SharedPtr<Base> p(new Derived(), deleter);
         TEST_ENSURE(p->value == 1);
 
         p.reset(new Other(), deleter);
-        TEST_ENSURE(calls == 1);
+        TEST_ENSURE(deleteCounter.deleted() == 1);
 
-        BaseDeleter const constDeleter{&calls};
+        TestDeleter<Base> const constDeleter(&deleteCounter);
         SharedPtr<Base> q(new Derived(), constDeleter);
         TEST_ENSURE(q.valid());
     }
-    TEST_ENSURE(calls == 3);
+    TEST_ENSURE(deleteCounter.deleted() == 3);
 
     return 0;
 }
@@ -1329,12 +1321,12 @@ constexpr mini::int32 testCastOwnership()
         p.reset();
         constPtr.reset();
         TEST_ENSURE(mutablePtr->value() == 5);
-        TEST_ENSURE(counter.dtor == 0);
+        TEST_ENSURE(counter.destruct() == 0);
 
         mutablePtr.reset();
-        TEST_ENSURE(counter.dtor == 1);
+        TEST_ENSURE(counter.destruct() == 1);
     }
-    TEST_ENSURE(counter.ctor == 1 && counter.dtor == 1);
+    TEST_ENSURE(counter.construct() == 1 && counter.destruct() == 1);
 
     return 0;
 }
@@ -1346,7 +1338,6 @@ int main()
     TEST_CONSTEXPR(testDerivedDeleter);
     TEST_CONSTEXPR(testDeleterLifetime);
     TEST_CONSTEXPR(testMakeShared);
-    TEST_CONSTEXPR(testMakeSharedPolicy);
     TEST_FUNCTION(testMakeSharedAlignment);
     TEST_CONSTEXPR(testMakeSharedForwarding);
     TEST_CONSTEXPR(testCopyCtor);
@@ -1383,8 +1374,8 @@ int main()
     TEST_CONSTEXPR(testEqual);
     TEST_CONSTEXPR(testOwnerEquals);
     TEST_CONSTEXPR(testOwnerEqualsUnrelated);
-    TEST_FUNCTION(testNullCompare);
     TEST_FUNCTION(testCompare);
+    TEST_FUNCTION(testCompareNullPtr);
 
     TEST_CONSTEXPR(testPtrView);
     TEST_CONSTEXPR(testValid);
