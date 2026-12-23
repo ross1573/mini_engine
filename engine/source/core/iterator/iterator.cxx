@@ -16,20 +16,21 @@ import :move;
 namespace mini {
 
 export template <typename T>
-concept ForwardIteratorT = CopyableT<T> && EqualityComparableT<T> && //
-                           !ConvertibleToT<size_t, T> &&             //
-                           requires(T iter, T const other)           //
+concept ForwardIteratorT =                         //
+    CopyableT<T> &&                                //
+    EqualityComparableT<T> &&                      //
+    !ConvertibleToT<size_t, T> &&                  //
+    !ReferenceT<typename T::Value> &&              //
+    PointerT<typename T::Pointer> &&               //
+    ReferenceT<typename T::Reference> &&           //
+    requires(T iter, T const citer, T const other) //
 {
-    requires !ReferenceT<typename T::Value>;
-    requires PointerT<typename T::Pointer>;
-    requires ReferenceT<typename T::Reference>;
-
-    { iter.valid() } -> BooleanTestableT;
-    { iter.validWith(other) } -> BooleanTestableT;
+    { citer.valid() } -> BooleanTestableT;
+    { citer.validWith(other) } -> BooleanTestableT;
     { iter.increment() } -> BooleanTestableT;
 
-    { iter.address() } -> SameAsT<typename T::Pointer>;
-    { iter.operator->() } -> SameAsT<typename T::Pointer>;
+    { citer.address() } -> SameAsT<typename T::Pointer>;
+    { citer.operator->() } -> SameAsT<typename T::Pointer>;
 
     { *iter } -> SameAsT<typename T::Reference>;
     { ++iter } -> SameAsT<T &>;
@@ -37,8 +38,9 @@ concept ForwardIteratorT = CopyableT<T> && EqualityComparableT<T> && //
 };
 
 export template <typename T>
-concept BidrectionalIteratorT = ForwardIteratorT<T> && //
-                                requires(T iter)       //
+concept BidirectionalIteratorT = //
+    ForwardIteratorT<T> &&       //
+    requires(T iter)             //
 {
     { iter.decrement() } -> BooleanTestableT;
 
@@ -47,8 +49,10 @@ concept BidrectionalIteratorT = ForwardIteratorT<T> && //
 };
 
 export template <typename T>
-concept RandomAccessIteratorT = BidrectionalIteratorT<T> && ComparableT<T> &&    //
-                                requires(T iter, T const citer, offset_t offset) //
+concept RandomAccessIteratorT =                                     //
+    BidirectionalIteratorT<T> &&                                    //
+    ComparableT<T> &&                                               //
+    requires(T iter, T const citer, T const other, offset_t offset) //
 {
     { iter.advance(offset) } -> BooleanTestableT;
 
@@ -57,26 +61,36 @@ concept RandomAccessIteratorT = BidrectionalIteratorT<T> && ComparableT<T> &&   
     { citer + offset } -> SameAsT<T>;
     { citer - offset } -> SameAsT<T>;
     { offset + citer } -> SameAsT<T>;
-    { citer - iter } -> SameAsT<offset_t>;
+    { citer - other } -> SameAsT<offset_t>;
     { citer[offset] } -> SameAsT<typename T::Reference>;
 };
 
 export template <typename T, typename U>
-concept IteratorCopyableFromT = ForwardIteratorT<T> && ForwardIteratorT<U> &&
-                                requires(T iter, U value) { *iter = forwardCast<typename U::Value>(*value); };
+concept IteratorCopyableFromT = //
+    ForwardIteratorT<T> &&      //
+    ForwardIteratorT<U> &&      //
+    requires(T iter, U value) { *iter = forwardCast<typename U::Value>(*value); };
 
 export template <typename T, typename U>
-concept IteratorMovableFromT = ForwardIteratorT<T> && ForwardIteratorT<U> && //
-                               requires(T iter, U value) { *iter = moveCast(*value); };
+concept IteratorMovableFromT = //
+    ForwardIteratorT<T> &&     //
+    ForwardIteratorT<U> &&     //
+    requires(T iter, U value) { *iter = moveCast(*value); };
 
 export template <typename Iter, typename T>
-concept ForwardIteratableByT = ForwardIteratorT<Iter> && ConvertibleToT<typename Iter::Value, T>;
+concept ForwardIteratableByT = //
+    ForwardIteratorT<Iter> &&  //
+    ConvertibleToT<typename Iter::Value, T>;
 
 export template <typename Iter, typename T>
-concept BidirectionalIteratableByT = BidrectionalIteratorT<Iter> && ConvertibleToT<typename Iter::Value, T>;
+concept BidirectionalIteratableByT = //
+    BidirectionalIteratorT<Iter> &&  //
+    ConvertibleToT<typename Iter::Value, T>;
 
 export template <typename Iter, typename T>
-concept RandomAccessIteratableByT = RandomAccessIteratorT<Iter> && ConvertibleToT<typename Iter::Value, T>;
+concept RandomAccessIteratableByT = //
+    RandomAccessIteratorT<Iter> &&  //
+    ConvertibleToT<typename Iter::Value, T>;
 
 } // namespace mini
 
@@ -84,42 +98,42 @@ namespace mini {
 
 export template <typename T>
 constexpr T::Iterator begin(T &iter)
-    requires ForwardIteratorT<typename T::Iterator>
+    requires(ForwardIteratorT<typename T::Iterator>)
 {
     return iter.begin();
 }
 
 export template <typename T>
 constexpr T::Iterator end(T &iter)
-    requires ForwardIteratorT<typename T::Iterator>
+    requires(ForwardIteratorT<typename T::Iterator>)
 {
     return iter.end();
 }
 
 export template <typename T>
 constexpr T::ConstIterator begin(T const &iter)
-    requires ForwardIteratorT<typename T::ConstIterator>
+    requires(ForwardIteratorT<typename T::ConstIterator>)
 {
     return iter.begin();
 }
 
 export template <typename T>
 constexpr T::ConstIterator end(T const &iter)
-    requires ForwardIteratorT<typename T::ConstIterator>
+    requires(ForwardIteratorT<typename T::ConstIterator>)
 {
     return iter.end();
 }
 
 export template <typename T>
 constexpr T::ConstIterator cbegin(T const &iter)
-    requires ForwardIteratorT<typename T::ConstIterator>
+    requires(ForwardIteratorT<typename T::ConstIterator>)
 {
     return iter.begin();
 }
 
 export template <typename T>
 constexpr T::ConstIterator cend(T const &iter)
-    requires ForwardIteratorT<typename T::ConstIterator>
+    requires(ForwardIteratorT<typename T::ConstIterator>)
 {
     return iter.end();
 }
@@ -138,7 +152,7 @@ struct iterator_traits<T> {
     typedef mini::offset_t difference_type;
 };
 
-template <mini::BidrectionalIteratorT T>
+template <mini::BidirectionalIteratorT T>
 struct iterator_traits<T> {
     typedef std::bidirectional_iterator_tag iterator_category;
     typedef T::Value value_type;

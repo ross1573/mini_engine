@@ -34,37 +34,37 @@ public:
 
     constexpr bool increment();
     constexpr bool decrement()
-        requires BidrectionalIteratorT<T>;
+        requires(BidirectionalIteratorT<T>);
     constexpr bool advance(offset_t offset)
-        requires RandomAccessIteratorT<T>;
+        requires(RandomAccessIteratorT<T>);
 
     [[nodiscard]] constexpr Pointer operator->() const;
     [[nodiscard]] constexpr Reference operator*() const;
     [[nodiscard]] constexpr Reference operator[](offset_t offset) const
-        requires RandomAccessIteratorT<T>;
+        requires(RandomAccessIteratorT<T>);
 
     constexpr MoveIterator& operator++();
     constexpr MoveIterator operator++(int32);
     constexpr MoveIterator& operator--()
-        requires BidrectionalIteratorT<T>;
+        requires(BidirectionalIteratorT<T>);
     constexpr MoveIterator operator--(int32)
-        requires BidrectionalIteratorT<T>;
+        requires(BidirectionalIteratorT<T>);
     constexpr MoveIterator& operator+=(offset_t offset)
-        requires RandomAccessIteratorT<T>;
+        requires(RandomAccessIteratorT<T>);
     constexpr MoveIterator& operator-=(offset_t offset)
-        requires RandomAccessIteratorT<T>;
+        requires(RandomAccessIteratorT<T>);
     constexpr MoveIterator operator+(offset_t offset) const
-        requires RandomAccessIteratorT<T>;
+        requires(RandomAccessIteratorT<T>);
     constexpr MoveIterator operator-(offset_t offset) const
-        requires RandomAccessIteratorT<T>;
+        requires(RandomAccessIteratorT<T>);
 
     template <ForwardIteratorT U>
     constexpr MoveIterator(MoveIterator<U> const& other)
-        requires ConvertibleToT<U const&, T>;
+        requires(ConvertibleToT<U const&, T>);
 
     template <ForwardIteratorT U>
     constexpr MoveIterator& operator=(MoveIterator<U> const& other)
-        requires ConvertibleToT<U const&, T>;
+        requires(ConvertibleToT<U const&, T>);
 };
 
 template <ForwardIteratorT T>
@@ -76,7 +76,7 @@ constexpr MoveIterator<T>::MoveIterator(T iter)
 template <ForwardIteratorT T>
 template <ForwardIteratorT U>
 constexpr MoveIterator<T>::MoveIterator(MoveIterator<U> const& other)
-    requires ConvertibleToT<U const&, T>
+    requires(ConvertibleToT<U const&, T>)
     : m_iter(other.m_iter)
 {
 }
@@ -84,7 +84,7 @@ constexpr MoveIterator<T>::MoveIterator(MoveIterator<U> const& other)
 template <ForwardIteratorT T>
 template <ForwardIteratorT U>
 constexpr MoveIterator<T>& MoveIterator<T>::operator=(MoveIterator<U> const& other)
-    requires ConvertibleToT<U const&, T>
+    requires(ConvertibleToT<U const&, T>)
 {
     m_iter = other.m_iter;
     return *this;
@@ -128,14 +128,14 @@ constexpr bool MoveIterator<T>::increment()
 
 template <ForwardIteratorT T>
 constexpr bool MoveIterator<T>::decrement()
-    requires BidrectionalIteratorT<T>
+    requires(BidirectionalIteratorT<T>)
 {
     return m_iter.decrement();
 }
 
 template <ForwardIteratorT T>
 constexpr bool MoveIterator<T>::advance(offset_t offset)
-    requires RandomAccessIteratorT<T>
+    requires(RandomAccessIteratorT<T>)
 {
     return m_iter.advance(offset);
 }
@@ -154,7 +154,7 @@ constexpr MoveIterator<T>::Reference MoveIterator<T>::operator*() const
 
 template <ForwardIteratorT T>
 constexpr MoveIterator<T>::Reference MoveIterator<T>::operator[](offset_t offset) const
-    requires RandomAccessIteratorT<T>
+    requires(RandomAccessIteratorT<T>)
 {
     return static_cast<Reference>(m_iter[offset]);
 }
@@ -176,7 +176,7 @@ constexpr MoveIterator<T> MoveIterator<T>::operator++(int32)
 
 template <ForwardIteratorT T>
 constexpr MoveIterator<T>& MoveIterator<T>::operator--()
-    requires BidrectionalIteratorT<T>
+    requires(BidirectionalIteratorT<T>)
 {
     --m_iter;
     return *this;
@@ -184,7 +184,7 @@ constexpr MoveIterator<T>& MoveIterator<T>::operator--()
 
 template <ForwardIteratorT T>
 constexpr MoveIterator<T> MoveIterator<T>::operator--(int32)
-    requires BidrectionalIteratorT<T>
+    requires(BidirectionalIteratorT<T>)
 {
     MoveIterator<T> tmp(*this);
     --(*this);
@@ -193,7 +193,7 @@ constexpr MoveIterator<T> MoveIterator<T>::operator--(int32)
 
 template <ForwardIteratorT T>
 constexpr MoveIterator<T>& MoveIterator<T>::operator+=(offset_t offset)
-    requires RandomAccessIteratorT<T>
+    requires(RandomAccessIteratorT<T>)
 {
     m_iter += offset;
     return *this;
@@ -201,7 +201,7 @@ constexpr MoveIterator<T>& MoveIterator<T>::operator+=(offset_t offset)
 
 template <ForwardIteratorT T>
 constexpr MoveIterator<T>& MoveIterator<T>::operator-=(offset_t offset)
-    requires RandomAccessIteratorT<T>
+    requires(RandomAccessIteratorT<T>)
 {
     m_iter -= offset;
     return *this;
@@ -209,7 +209,7 @@ constexpr MoveIterator<T>& MoveIterator<T>::operator-=(offset_t offset)
 
 template <ForwardIteratorT T>
 constexpr MoveIterator<T> MoveIterator<T>::operator+(offset_t offset) const
-    requires RandomAccessIteratorT<T>
+    requires(RandomAccessIteratorT<T>)
 {
     MoveIterator tmp(*this);
     tmp += offset;
@@ -218,7 +218,7 @@ constexpr MoveIterator<T> MoveIterator<T>::operator+(offset_t offset) const
 
 template <ForwardIteratorT T>
 constexpr MoveIterator<T> MoveIterator<T>::operator-(offset_t offset) const
-    requires RandomAccessIteratorT<T>
+    requires(RandomAccessIteratorT<T>)
 {
     MoveIterator tmp(*this);
     tmp -= offset;
@@ -269,7 +269,7 @@ constexpr bool operator>=(MoveIterator<T> const& lhs, MoveIterator<U> const& rhs
 
 export template <RandomAccessIteratorT T, RandomAccessIteratorT U>
 constexpr auto operator<=>(MoveIterator<T> const& lhs, MoveIterator<U> const& rhs)
-    requires ThreeWayComparableWithT<T, U>
+    requires(ThreeWayComparableWithT<T, U>)
 {
     return lhs.base() <=> rhs.base();
 }

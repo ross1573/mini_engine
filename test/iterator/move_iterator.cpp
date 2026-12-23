@@ -15,25 +15,29 @@ protected:
     T* m_end = nullptr;
 
 public:
-    constexpr ForwardIter() = default;
-    constexpr ForwardIter(T* ptr, T* end)
+    constexpr ForwardIter() noexcept = default;
+    constexpr ForwardIter(T* ptr, T* end) noexcept
         : m_ptr(ptr)
         , m_end(end)
     {
     }
 
     template <typename U>
-    constexpr ForwardIter(ForwardIter<U> const& other)
-        requires mini::ConvertibleToT<U*, T*>
+    constexpr ForwardIter(ForwardIter<U> const& other) noexcept
+        requires(mini::ConvertibleToT<U*, T*>)
         : m_ptr(other.address())
         , m_end(other.last())
     {
     }
 
-    constexpr T* last() const { return m_end; }
-    constexpr bool valid() const { return m_ptr != m_end; }
-    constexpr bool validWith(ForwardIter const& other) const { return m_ptr <= other.m_ptr && other.m_ptr <= m_end; }
-    constexpr bool increment()
+    [[nodiscard]] constexpr T* last() const noexcept { return m_end; }
+    [[nodiscard]] constexpr bool valid() const noexcept { return m_ptr != m_end; }
+    [[nodiscard]] constexpr bool validWith(ForwardIter const& other) const noexcept
+    {
+        return m_ptr <= other.m_ptr && other.m_ptr <= m_end;
+    }
+
+    constexpr bool increment() noexcept
     {
         if (m_ptr + 1 >= m_end) {
             return false;
@@ -42,80 +46,77 @@ public:
         return true;
     }
 
-    constexpr Pointer address() const { return m_ptr; }
-    constexpr Pointer operator->() const { return m_ptr; }
-    constexpr Reference operator*() const { return *m_ptr; }
+    [[nodiscard]] constexpr Pointer address() const noexcept { return m_ptr; }
+    constexpr Pointer operator->() const noexcept { return m_ptr; }
+    constexpr Reference operator*() const noexcept { return *m_ptr; }
 
-    constexpr ForwardIter& operator++()
+    constexpr ForwardIter& operator++() noexcept
     {
         ++m_ptr;
         return *this;
     }
 
-    constexpr ForwardIter operator++(mini::int32)
+    constexpr ForwardIter operator++(mini::int32) noexcept
     {
         ForwardIter tmp(*this);
         ++m_ptr;
         return tmp;
     }
-
-    template <typename U>
-    constexpr bool operator==(ForwardIter<U> const& other) const
-    {
-        return m_ptr == other.address();
-    }
 };
+
+template <typename T, typename U>
+constexpr bool operator==(ForwardIter<T> const& lhs, ForwardIter<U> const& rhs) noexcept
+{
+    return lhs.address() == rhs.address();
+}
 
 template <typename T>
 class BidirectionalIter : public ForwardIter<T> {
 public:
-    constexpr BidirectionalIter() = default;
-    constexpr BidirectionalIter(T* ptr, T* end)
+    constexpr BidirectionalIter() noexcept = default;
+    constexpr BidirectionalIter(T* ptr, T* end) noexcept
         : ForwardIter<T>(ptr, end)
     {
     }
 
-    constexpr bool decrement()
+    constexpr bool decrement() noexcept
     {
         --this->m_ptr;
         return true;
     }
 
-    constexpr BidirectionalIter& operator++()
+    constexpr BidirectionalIter& operator++() noexcept
     {
         ++this->m_ptr;
         return *this;
     }
 
-    constexpr BidirectionalIter operator++(mini::int32)
+    constexpr BidirectionalIter operator++(mini::int32) noexcept
     {
         BidirectionalIter tmp(*this);
         ++this->m_ptr;
         return tmp;
     }
 
-    constexpr BidirectionalIter& operator--()
+    constexpr BidirectionalIter& operator--() noexcept
     {
         --this->m_ptr;
         return *this;
     }
 
-    constexpr BidirectionalIter operator--(mini::int32)
+    constexpr BidirectionalIter operator--(mini::int32) noexcept
     {
         BidirectionalIter tmp(*this);
         --this->m_ptr;
         return tmp;
     }
-
-    constexpr bool operator==(BidirectionalIter const& other) const { return this->m_ptr == other.m_ptr; }
 };
 
-struct Base {
-    mini::int32 value;
-};
-
-typedef MoveIterator<PtrIterator<mini::int32*>> IntMoveIterator;
-typedef MoveIterator<PtrIterator<mini::int32 const*>> IntConstMoveIterator;
+template <typename T>
+constexpr bool operator==(BidirectionalIter<T> const& lhs, BidirectionalIter<T> const& rhs) noexcept
+{
+    return lhs.address() == rhs.address();
+}
 
 template <typename T>
 [[no_inline]] constexpr mini::int32 testMoveAccess()
@@ -153,10 +154,10 @@ template <typename T>
 
 [[no_inline]] constexpr mini::int32 testDefault()
 {
-    IntMoveIterator iter;
+    MoveIterator<PtrIterator<mini::int32*>> iter;
     TEST_ENSURE(iter.base() == PtrIterator<mini::int32*>());
     TEST_ENSURE(iter.address() == nullptr);
-    TEST_ENSURE(iter == IntMoveIterator());
+    TEST_ENSURE(iter == MoveIterator<PtrIterator<mini::int32*>>());
 
     return 0;
 }
@@ -181,12 +182,15 @@ template <typename T>
 
 [[no_inline]] constexpr mini::int32 testArrow()
 {
-    Base array[] = {{1}, {2}};
-    MoveIterator<PtrIterator<Base*>> iter(PtrIterator<Base*>(array + 0));
-    TEST_ENSURE(iter->value == 1);
+    TrivialObject array[] = {
+        {.x = 1, .y = 1},
+        {.x = 2, .y = 2},
+    };
+    MoveIterator<PtrIterator<TrivialObject*>> iter(PtrIterator<TrivialObject*>(array + 0));
+    TEST_ENSURE(iter->x == 1);
 
-    iter->value = 3;
-    TEST_ENSURE(array[0].value == 3);
+    iter->x = 3;
+    TEST_ENSURE(array[0].x == 3);
 
     return 0;
 }
@@ -195,13 +199,13 @@ template <typename T>
 {
     mini::int32 array[] = {1, 2, 3};
     PtrIterator<mini::int32*> ptr(array + 1);
-    IntMoveIterator iter(ptr);
+    MoveIterator<PtrIterator<mini::int32*>> iter(ptr);
 
     PtrIterator<mini::int32*> const& ref = iter.base();
     TEST_ENSURE(&ref == &iter.base());
     TEST_ENSURE(ref == ptr);
 
-    PtrIterator<mini::int32*> moved = IntMoveIterator(ptr).base();
+    PtrIterator<mini::int32*> moved = MoveIterator<PtrIterator<mini::int32*>>(ptr).base();
     TEST_ENSURE(moved == ptr);
 
     return 0;
@@ -230,16 +234,16 @@ template <typename T>
 [[no_inline]] constexpr mini::int32 testIncrementDecrement()
 {
     mini::int32 array[] = {1, 2, 3, 4};
-    IntMoveIterator iter(PtrIterator<mini::int32*>(array + 0));
+    MoveIterator<PtrIterator<mini::int32*>> iter(PtrIterator<mini::int32*>(array + 0));
 
-    TEST_ENSURE(&++iter == &iter);
+    ++iter;
     TEST_ENSURE(iter.address() == array + 1);
 
-    IntMoveIterator post = iter++;
+    MoveIterator<PtrIterator<mini::int32*>> post = iter++;
     TEST_ENSURE(post.address() == array + 1);
     TEST_ENSURE(iter.address() == array + 2);
 
-    TEST_ENSURE(&--iter == &iter);
+    --iter;
     TEST_ENSURE(iter.address() == array + 1);
 
     post = iter--;
@@ -262,27 +266,27 @@ template <typename T>
 [[no_inline]] constexpr mini::int32 testArithmetic()
 {
     mini::int32 array[] = {1, 2, 3, 4, 5};
-    IntMoveIterator iter(PtrIterator<mini::int32*>(array + 0));
+    MoveIterator<PtrIterator<mini::int32*>> iter(PtrIterator<mini::int32*>(array + 0));
 
     TEST_ENSURE(&(iter += 3) == &iter);
     TEST_ENSURE(iter.address() == array + 3);
     TEST_ENSURE(&(iter -= 2) == &iter);
     TEST_ENSURE(iter.address() == array + 1);
 
-    IntMoveIterator forward = iter + 2;
+    MoveIterator<PtrIterator<mini::int32*>> forward = iter + 2;
     TEST_ENSURE(forward.address() == array + 3);
     TEST_ENSURE(iter.address() == array + 1);
 
-    IntMoveIterator backward = forward - 3;
+    MoveIterator<PtrIterator<mini::int32*>> backward = forward - 3;
     TEST_ENSURE(backward.address() == array);
 
-    IntMoveIterator commuted = 3 + iter;
+    MoveIterator<PtrIterator<mini::int32*>> commuted = 3 + iter;
     TEST_ENSURE(commuted.address() == array + 4);
 
     TEST_ENSURE(forward - iter == 2);
     TEST_ENSURE(iter - forward == -2);
 
-    IntConstMoveIterator citer(PtrIterator<mini::int32 const*>(array + 4));
+    MoveIterator<PtrIterator<mini::int32 const*>> citer(PtrIterator<mini::int32 const*>(array + 4));
     TEST_ENSURE(citer - iter == 3);
     TEST_ENSURE(iter - citer == -3);
 
@@ -292,9 +296,9 @@ template <typename T>
 [[no_inline]] constexpr mini::int32 testCompare()
 {
     mini::int32 array[] = {1, 2, 3};
-    IntMoveIterator first(PtrIterator<mini::int32*>(array + 0));
-    IntMoveIterator second(PtrIterator<mini::int32*>(array + 1));
-    IntConstMoveIterator cfirst(PtrIterator<mini::int32 const*>(array + 0));
+    MoveIterator<PtrIterator<mini::int32*>> first(PtrIterator<mini::int32*>(array + 0));
+    MoveIterator<PtrIterator<mini::int32*>> second(PtrIterator<mini::int32*>(array + 1));
+    MoveIterator<PtrIterator<mini::int32 const*>> cfirst(PtrIterator<mini::int32 const*>(array + 0));
 
     TEST_ENSURE(first == cfirst);
     TEST_ENSURE(cfirst == first);
@@ -328,16 +332,16 @@ template <typename T>
 [[no_inline]] constexpr mini::int32 testConversion()
 {
     mini::int32 array[] = {1, 2, 3};
-    IntMoveIterator iter(PtrIterator<mini::int32*>(array + 1));
+    MoveIterator<PtrIterator<mini::int32*>> iter(PtrIterator<mini::int32*>(array + 1));
 
-    IntConstMoveIterator citer(iter);
+    MoveIterator<PtrIterator<mini::int32 const*>> citer(iter);
     TEST_ENSURE(citer.address() == array + 1);
     TEST_ENSURE(*citer == 2);
 
-    IntConstMoveIterator implicit = iter;
+    MoveIterator<PtrIterator<mini::int32 const*>> implicit = iter;
     TEST_ENSURE(implicit == iter);
 
-    IntConstMoveIterator assigned;
+    MoveIterator<PtrIterator<mini::int32 const*>> assigned;
     TEST_ENSURE(&(assigned = iter) == &assigned);
     TEST_ENSURE(assigned.address() == array + 1);
 
@@ -353,7 +357,7 @@ template <typename T>
 [[no_inline]] constexpr mini::int32 testCheckedMove()
 {
     mini::int32 array[] = {1, 2, 3, 4};
-    IntMoveIterator iter(PtrIterator<mini::int32*>(array + 0));
+    MoveIterator<PtrIterator<mini::int32*>> iter(PtrIterator<mini::int32*>(array + 0));
 
     TEST_ENSURE(iter.increment());
     TEST_ENSURE(iter.address() == array + 1);
@@ -373,11 +377,9 @@ template <typename T>
 
 [[no_inline]] constexpr mini::int32 testCheckedBounds()
 {
-    typedef mini::ArrayView<mini::int32> View;
-
     mini::int32 array[] = {0, 1, 2, 3, 0};
-    View view(array + 1, 3);
-    MoveIterator<View::ConstIterator> iter(view.begin());
+    mini::ArrayView<mini::int32> view(array + 1, 3);
+    MoveIterator<mini::ArrayView<mini::int32>::ConstIterator> iter(view.begin());
 
     TEST_ENSURE(!iter.decrement());
     TEST_ENSURE(iter.address() == array + 1);

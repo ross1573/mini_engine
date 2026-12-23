@@ -15,82 +15,83 @@ protected:
     T* m_ptr = nullptr;
 
 public:
-    constexpr ForwardIter() = default;
-    explicit constexpr ForwardIter(T* ptr)
+    constexpr ForwardIter() noexcept = default;
+    explicit constexpr ForwardIter(T* ptr) noexcept
         : m_ptr(ptr)
     {
     }
 
-    constexpr bool valid() const { return m_ptr != nullptr; }
-    constexpr bool validWith(ForwardIter const& other) const { return m_ptr <= other.m_ptr; }
+    [[nodiscard]] constexpr bool valid() const noexcept { return m_ptr != nullptr; }
+    [[nodiscard]] constexpr bool validWith(ForwardIter const& other) const noexcept { return m_ptr <= other.m_ptr; }
+
     constexpr bool increment()
     {
         ++m_ptr;
         return true;
     }
 
-    constexpr Pointer address() const { return m_ptr; }
-    constexpr Pointer operator->() const { return m_ptr; }
-    constexpr Reference operator*() const { return *m_ptr; }
+    [[nodiscard]] constexpr Pointer address() const noexcept { return m_ptr; }
+    constexpr Pointer operator->() const noexcept { return m_ptr; }
+    constexpr Reference operator*() const noexcept { return *m_ptr; }
 
-    constexpr ForwardIter& operator++()
+    constexpr ForwardIter& operator++() noexcept
     {
         ++m_ptr;
         return *this;
     }
 
-    constexpr ForwardIter operator++(mini::int32)
+    constexpr ForwardIter operator++(mini::int32) noexcept
     {
         ForwardIter tmp(*this);
         ++m_ptr;
         return tmp;
     }
 
-    constexpr bool operator==(ForwardIter const&) const = default;
+    constexpr bool operator==(ForwardIter const&) const noexcept = default;
 };
 
 template <typename T>
 class BidirectionalIter : public ForwardIter<T> {
 public:
-    constexpr BidirectionalIter() = default;
-    explicit constexpr BidirectionalIter(T* ptr)
+    constexpr BidirectionalIter() noexcept = default;
+    explicit constexpr BidirectionalIter(T* ptr) noexcept
         : ForwardIter<T>(ptr)
     {
     }
 
-    constexpr bool decrement()
+    constexpr bool decrement() noexcept
     {
         --this->m_ptr;
         return true;
     }
 
-    constexpr BidirectionalIter& operator++()
+    constexpr BidirectionalIter& operator++() noexcept
     {
         ++this->m_ptr;
         return *this;
     }
 
-    constexpr BidirectionalIter operator++(mini::int32)
+    constexpr BidirectionalIter operator++(mini::int32) noexcept
     {
         BidirectionalIter tmp(*this);
         ++this->m_ptr;
         return tmp;
     }
 
-    constexpr BidirectionalIter& operator--()
+    constexpr BidirectionalIter& operator--() noexcept
     {
         --this->m_ptr;
         return *this;
     }
 
-    constexpr BidirectionalIter operator--(mini::int32)
+    constexpr BidirectionalIter operator--(mini::int32) noexcept
     {
         BidirectionalIter tmp(*this);
         --this->m_ptr;
         return tmp;
     }
 
-    constexpr bool operator==(BidirectionalIter const&) const = default;
+    constexpr bool operator==(BidirectionalIter const&) const noexcept = default;
 };
 
 template <typename T>
@@ -101,10 +102,10 @@ public:
 
     T m_data[3];
 
-    constexpr Iterator begin() { return Iterator(m_data); }
-    constexpr Iterator end() { return Iterator(m_data + 3); }
-    constexpr ConstIterator begin() const { return ConstIterator(m_data); }
-    constexpr ConstIterator end() const { return ConstIterator(m_data + 3); }
+    [[nodiscard]] constexpr Iterator begin() noexcept { return Iterator(m_data); }
+    [[nodiscard]] constexpr Iterator end() noexcept { return Iterator(m_data + 3); }
+    [[nodiscard]] constexpr ConstIterator begin() const noexcept { return ConstIterator(m_data); }
+    [[nodiscard]] constexpr ConstIterator end() const noexcept { return ConstIterator(m_data + 3); }
 };
 
 template <typename T>
@@ -114,14 +115,14 @@ public:
 
     T m_data[2];
 
-    constexpr ConstIterator begin() const { return ConstIterator(m_data); }
-    constexpr ConstIterator end() const { return ConstIterator(m_data + 2); }
+    [[nodiscard]] constexpr ConstIterator begin() const noexcept { return ConstIterator(m_data); }
+    [[nodiscard]] constexpr ConstIterator end() const noexcept { return ConstIterator(m_data + 2); }
 };
 
 [[no_inline]] constexpr mini::int32 testBeginEnd()
 {
     Container<mini::int32> container{
-        {1, 2, 3}
+        .m_data = {1, 2, 3},
     };
     Container<mini::int32> const& constContainer = container;
 
@@ -136,7 +137,7 @@ public:
     TEST_ENSURE(container.m_data[0] == 10);
 
     ConstContainer<mini::int32> constOnly{
-        {4, 5}
+        .m_data = {4, 5},
     };
     TEST_ENSURE(mini::begin(constOnly).address() == constOnly.m_data);
     TEST_ENSURE(mini::end(constOnly).address() == constOnly.m_data + 2);
@@ -165,7 +166,7 @@ public:
     PtrIterator<mini::int32*> ptrFirst(data);
     PtrIterator<mini::int32*> ptrLast(data + 4);
     TEST_ENSURE(std::distance(ptrFirst, ptrLast) == 4);
-    TEST_ENSURE(std::distance(ptrLast, ptrFirst) == -4);
+    TEST_ENSURE(std::distance(ptrLast, ptrFirst) == -4); // NOLINT
 
     return 0;
 }

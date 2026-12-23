@@ -50,11 +50,11 @@ public:
 
     template <PointerT U>
     constexpr PtrIterator(PtrIterator<U> const& other) noexcept
-        requires ConvertibleToT<U, T>;
+        requires(ConvertibleToT<U, T>);
 
     template <PointerT U>
     constexpr PtrIterator& operator=(PtrIterator<U> const& other) noexcept
-        requires ConvertibleToT<U, T>;
+        requires(ConvertibleToT<U, T>);
 };
 
 template <PointerT T>
@@ -72,7 +72,7 @@ constexpr PtrIterator<T>::PtrIterator(Pointer ptr) noexcept
 template <PointerT T>
 template <PointerT U>
 constexpr PtrIterator<T>::PtrIterator(PtrIterator<U> const& other) noexcept
-    requires ConvertibleToT<U, T>
+    requires(ConvertibleToT<U, T>)
     : m_ptr(other.m_ptr)
 {
 }
@@ -80,7 +80,7 @@ constexpr PtrIterator<T>::PtrIterator(PtrIterator<U> const& other) noexcept
 template <PointerT T>
 template <PointerT U>
 constexpr PtrIterator<T>& PtrIterator<T>::operator=(PtrIterator<U> const& other) noexcept
-    requires ConvertibleToT<U, T>
+    requires(ConvertibleToT<U, T>)
 {
     m_ptr = other.m_ptr;
     return *this;
@@ -217,14 +217,14 @@ constexpr offset_t operator-(PtrIterator<T> const& lhs, PtrIterator<U> const& rh
 
 export template <PointerT T, PointerT U>
 constexpr bool operator==(PtrIterator<T> const& lhs, PtrIterator<U> const& rhs) noexcept
-    requires EqualityComparableWithT<T, U>
+    requires(EqualityComparableWithT<T, U>)
 {
     return lhs.operator->() == rhs.operator->();
 }
 
 export template <PointerT T, PointerT U>
 constexpr auto operator<=>(PtrIterator<T> const& lhs, PtrIterator<U> const& rhs) noexcept
-    requires ThreeWayComparableWithT<T, U>
+    requires(ThreeWayComparableWithT<T, U>)
 {
     return lhs.operator->() <=> rhs.operator->();
 }

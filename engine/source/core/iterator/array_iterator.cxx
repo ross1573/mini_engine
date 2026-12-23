@@ -26,7 +26,7 @@ public:
 
     template <typename U, typename ArrayU>
     constexpr ArrayIterator(ArrayIterator<U, ArrayU> const& other) noexcept
-        requires ConvertibleToT<U*, T*> && SameAsT<DecayT<ArrayT>, DecayT<ArrayU>>;
+        requires(ConvertibleToT<U*, T*> && SameAsT<DecayT<ArrayT>, DecayT<ArrayU>>);
 
     [[nodiscard]] constexpr Pointer address() const noexcept;
     [[nodiscard]] constexpr bool valid() const noexcept;
@@ -53,7 +53,7 @@ public:
 
     template <typename U, typename ArrayU>
     constexpr ArrayIterator& operator=(ArrayIterator<U, ArrayU> const& other) noexcept
-        requires ConvertibleToT<U*, T*> && SameAsT<DecayT<ArrayT>, DecayT<ArrayU>>;
+        requires(ConvertibleToT<U*, T*> && SameAsT<DecayT<ArrayT>, DecayT<ArrayU>>);
 
 protected:
     constexpr ArrayIterator(Pointer ptr, ArrayT* base) noexcept;
@@ -77,7 +77,7 @@ constexpr ArrayIterator<T, ArrayT>::ArrayIterator(Pointer ptr, ArrayT* base) noe
 template <typename T, typename ArrayT>
 template <typename U, typename ArrayU>
 constexpr ArrayIterator<T, ArrayT>::ArrayIterator(ArrayIterator<U, ArrayU> const& other) noexcept
-    requires ConvertibleToT<U*, T*> && SameAsT<DecayT<ArrayT>, DecayT<ArrayU>>
+    requires(ConvertibleToT<U*, T*> && SameAsT<DecayT<ArrayT>, DecayT<ArrayU>>)
     : m_ptr(static_cast<T*>(other.m_ptr))
     , m_array(other.m_array)
 {
@@ -86,7 +86,7 @@ constexpr ArrayIterator<T, ArrayT>::ArrayIterator(ArrayIterator<U, ArrayU> const
 template <typename T, typename ArrayT>
 template <typename U, typename ArrayU>
 constexpr ArrayIterator<T, ArrayT>& ArrayIterator<T, ArrayT>::operator=(ArrayIterator<U, ArrayU> const& other) noexcept
-    requires ConvertibleToT<U*, T*> && SameAsT<DecayT<ArrayT>, DecayT<ArrayU>>
+    requires(ConvertibleToT<U*, T*> && SameAsT<DecayT<ArrayT>, DecayT<ArrayU>>)
 {
     m_ptr = static_cast<T*>(other.m_ptr);
     m_array = other.m_array;
@@ -262,21 +262,21 @@ constexpr ArrayIterator<T, ArrayT> operator+(offset_t offset, ArrayIterator<T, A
 
 export template <typename T, typename U, typename ArrayT, typename ArrayU>
 constexpr offset_t operator-(ArrayIterator<T, ArrayT> const& lhs, ArrayIterator<U, ArrayU> const& rhs) noexcept
-    requires SameAsT<DecayT<ArrayT>, DecayT<ArrayU>>
+    requires(SameAsT<DecayT<ArrayT>, DecayT<ArrayU>>)
 {
     return static_cast<offset_t>(lhs.address() - rhs.address());
 }
 
 export template <typename T, typename U, typename ArrayT, typename ArrayU>
 constexpr bool operator==(ArrayIterator<T, ArrayT> const& lhs, ArrayIterator<U, ArrayU> const& rhs) noexcept
-    requires SameAsT<DecayT<ArrayT>, DecayT<ArrayU>> && EqualityComparableWithT<T*, U*>
+    requires(SameAsT<DecayT<ArrayT>, DecayT<ArrayU>> && EqualityComparableWithT<T*, U*>)
 {
     return lhs.address() == rhs.address();
 }
 
 export template <typename T, typename U, typename ArrayT, typename ArrayU>
 constexpr auto operator<=>(ArrayIterator<T, ArrayT> const& lhs, ArrayIterator<U, ArrayU> const& rhs) noexcept
-    requires SameAsT<DecayT<ArrayT>, DecayT<ArrayU>> && ThreeWayComparableWithT<T*, U*>
+    requires(SameAsT<DecayT<ArrayT>, DecayT<ArrayU>> && ThreeWayComparableWithT<T*, U*>)
 {
     return lhs.address() <=> rhs.address();
 }

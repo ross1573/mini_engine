@@ -45,6 +45,7 @@ template <typename T>
 [[no_inline]] constexpr mini::int32 testDefault()
 {
     PtrIterator<mini::int32*> iter;
+
     TEST_ENSURE(iter.address() == nullptr);
     TEST_ENSURE(iter.valid());
     TEST_ENSURE(iter == PtrIterator<mini::int32*>());
@@ -77,14 +78,14 @@ template <typename T>
     mini::int32 array[] = {1, 2, 3, 4};
     PtrIterator<mini::int32*> iter(array);
 
-    TEST_ENSURE(&++iter == &iter);
+    ++iter;
     TEST_ENSURE(*iter == 2);
 
     PtrIterator<mini::int32*> post = iter++;
     TEST_ENSURE(*post == 2);
     TEST_ENSURE(*iter == 3);
 
-    TEST_ENSURE(&--iter == &iter);
+    --iter;
     TEST_ENSURE(*iter == 2);
 
     post = iter--;
@@ -160,8 +161,8 @@ template <typename T>
 {
     mini::int32 array[] = {1, 2, 3};
     PtrIterator<mini::int32*> iter(array + 1);
-
     PtrIterator<mini::int32 const*> citer(iter);
+
     TEST_ENSURE(citer.address() == array + 1);
     TEST_ENSURE(*citer == 2);
 

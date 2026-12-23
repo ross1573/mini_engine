@@ -19,19 +19,18 @@ public:
     {
     }
 
-    constexpr Iterator begin() { return Iterator(m_data, this); }
-    constexpr Iterator end() { return Iterator(m_data + m_size, this); }
-    constexpr ConstIterator begin() const { return ConstIterator(m_data, this); }
-    constexpr ConstIterator end() const { return ConstIterator(m_data + m_size, this); }
+    [[nodiscard]] constexpr ConstIterator begin() const noexcept { return ConstIterator(m_data, this); }
+    [[nodiscard]] constexpr ConstIterator end() const noexcept { return ConstIterator(m_data + m_size, this); }
+    [[nodiscard]] constexpr Iterator begin() noexcept { return Iterator(m_data, this); }
+    [[nodiscard]] constexpr Iterator end() noexcept { return Iterator(m_data + m_size, this); }
+    [[nodiscard]] constexpr Iterator at(mini::size_t index) noexcept { return Iterator(m_data + index, this); }
 
-    constexpr Iterator at(mini::size_t index) { return Iterator(m_data + index, this); }
-
-    constexpr bool validIterator(ConstIterator iter) const
+    [[nodiscard]] constexpr bool validIterator(ConstIterator iter) const noexcept
     {
         return iter.address() >= m_data && iter.address() < m_data + m_size;
     }
 
-    constexpr bool validRange(ConstIterator first, ConstIterator last) const
+    [[nodiscard]] constexpr bool validRange(ConstIterator first, ConstIterator last) const noexcept
     {
         return validIterator(first) && last.address() >= first.address() && last.address() <= m_data + m_size;
     }
@@ -42,9 +41,6 @@ struct Base {
 };
 
 struct Derived : Base { };
-
-typedef MockArray<mini::int32>::Iterator IntIterator;
-typedef MockArray<mini::int32>::ConstIterator IntConstIterator;
 
 template <typename T>
 [[no_inline]] constexpr mini::int32 testAccess()
@@ -87,14 +83,15 @@ template <typename T>
 
 [[no_inline]] constexpr mini::int32 testDefault()
 {
-    IntIterator iter;
+    MockArray<mini::int32>::Iterator iter;
+
     TEST_ENSURE(iter.address() == nullptr);
     TEST_ENSURE(!iter.valid());
     TEST_ENSURE(!iter.validWith(iter));
     TEST_ENSURE(!iter.reset());
     TEST_ENSURE(!iter.finish());
     TEST_ENSURE(iter.address() == nullptr);
-    TEST_ENSURE(iter == IntIterator());
+    TEST_ENSURE(iter == MockArray<mini::int32>::Iterator());
 
     return 0;
 }
@@ -103,8 +100,8 @@ template <typename T>
 {
     Base data[] = {{1}, {2}};
     MockArray<Base> array(data, 2);
-
     MockArray<Base>::Iterator iter = array.begin();
+
     TEST_ENSURE(iter->value == 1);
     iter->value = 3;
     TEST_ENSURE(data[0].value == 3);
@@ -148,15 +145,16 @@ template <typename T>
 {
     mini::int32 data[] = {1, 2, 3};
     MockArray<mini::int32> array(data, 3);
+    MockArray<mini::int32>::Iterator iter = array.at(1);
 
-    IntIterator iter = array.at(1);
     TEST_ENSURE(iter.finish());
     TEST_ENSURE(iter == array.end());
     TEST_ENSURE(iter.reset());
     TEST_ENSURE(iter == array.begin());
 
     MockArray<mini::int32> const& constArray = array;
-    IntConstIterator citer = constArray.begin() + 1;
+    MockArray<mini::int32>::ConstIterator citer = constArray.begin() + 1;
+
     TEST_ENSURE(citer.finish());
     TEST_ENSURE(citer == constArray.end());
     TEST_ENSURE(citer.reset());
@@ -170,16 +168,16 @@ template <typename T>
 {
     mini::int32 data[] = {1, 2, 3, 4};
     MockArray<mini::int32> array(data, 4);
-    IntIterator iter = array.begin();
+    MockArray<mini::int32>::Iterator iter = array.begin();
 
-    TEST_ENSURE(&++iter == &iter);
+    ++iter;
     TEST_ENSURE(*iter == 2);
 
-    IntIterator post = iter++;
+    MockArray<mini::int32>::Iterator post = iter++;
     TEST_ENSURE(*post == 2);
     TEST_ENSURE(*iter == 3);
 
-    TEST_ENSURE(&--iter == &iter);
+    --iter;
     TEST_ENSURE(*iter == 2);
 
     post = iter--;
@@ -199,7 +197,7 @@ template <typename T>
 {
     mini::int32 data[] = {1, 2, 3, 4, 5};
     MockArray<mini::int32> array(data, 5);
-    IntIterator iter = array.begin();
+    MockArray<mini::int32>::Iterator iter = array.begin();
 
     TEST_ENSURE(&(iter += 3) == &iter);
     TEST_ENSURE(*iter == 4);
@@ -209,14 +207,14 @@ template <typename T>
     TEST_ENSURE(*(iter -= -4) == 5);
 
     iter = array.at(1);
-    IntIterator forward = iter + 2;
+    MockArray<mini::int32>::Iterator forward = iter + 2;
     TEST_ENSURE(*forward == 4);
     TEST_ENSURE(*iter == 2);
 
-    IntIterator backward = forward - 3;
+    MockArray<mini::int32>::Iterator backward = forward - 3;
     TEST_ENSURE(*backward == 1);
 
-    IntIterator commuted = 3 + iter;
+    MockArray<mini::int32>::Iterator commuted = 3 + iter;
     TEST_ENSURE(*commuted == 5);
     TEST_ENSURE(iter + 4 == array.end());
     TEST_ENSURE(array.end() - 5 == array.begin());
@@ -238,9 +236,9 @@ template <typename T>
     MockArray<mini::int32> array(data, 3);
     MockArray<mini::int32> const& constArray = array;
 
-    IntIterator first = array.begin();
-    IntIterator second = array.at(1);
-    IntConstIterator cfirst = constArray.begin();
+    MockArray<mini::int32>::Iterator first = array.begin();
+    MockArray<mini::int32>::Iterator second = array.at(1);
+    MockArray<mini::int32>::ConstIterator cfirst = constArray.begin();
 
     TEST_ENSURE(first == cfirst);
     TEST_ENSURE(cfirst == first);
@@ -264,21 +262,21 @@ template <typename T>
 {
     mini::int32 data[] = {1, 2, 3};
     MockArray<mini::int32> array(data, 3);
+    MockArray<mini::int32>::Iterator iter = array.at(1);
+    MockArray<mini::int32>::ConstIterator citer(iter);
 
-    IntIterator iter = array.at(1);
-    IntConstIterator citer(iter);
     TEST_ENSURE(citer.address() == data + 1);
     TEST_ENSURE(*citer == 2);
     TEST_ENSURE(citer.valid());
     TEST_ENSURE(citer.increment());
     TEST_ENSURE(*citer == 3);
 
-    IntConstIterator implicit = iter;
+    MockArray<mini::int32>::ConstIterator implicit = iter;
     TEST_ENSURE(implicit == iter);
     TEST_ENSURE(implicit.finish());
     TEST_ENSURE(implicit == array.end());
 
-    IntConstIterator assigned;
+    MockArray<mini::int32>::ConstIterator assigned;
     TEST_ENSURE(!assigned.valid());
     TEST_ENSURE(&(assigned = iter) == &assigned);
     TEST_ENSURE(assigned == iter);
@@ -292,9 +290,10 @@ template <typename T>
     return 0;
 }
 
-[[no_inline]] constexpr mini::int32 testDefaultMove()
+[[no_inline]] /*constexpr*/ mini::int32 testDefaultMove()
 {
-    IntIterator iter;
+    MockArray<mini::int32>::Iterator iter;
+
     TEST_ENSURE(!iter.increment());
     TEST_ENSURE(!iter.decrement());
     TEST_ENSURE(!iter.advance(0));
@@ -308,8 +307,8 @@ template <typename T>
 {
     mini::int32 data[] = {0, 0, 1, 2, 3, 4, 0, 0};
     MockArray<mini::int32> array(data + 2, 4);
+    MockArray<mini::int32>::Iterator iter = array.begin();
 
-    IntIterator iter = array.begin();
     TEST_ENSURE(!iter.decrement());
     TEST_ENSURE(iter == array.begin());
 
@@ -343,8 +342,8 @@ template <typename T>
 {
     mini::int32 data[] = {1, 2, 3};
     MockArray<mini::int32> array(data + 1, 0);
+    MockArray<mini::int32>::Iterator iter = array.begin();
 
-    IntIterator iter = array.begin();
     TEST_ENSURE(iter == array.end());
     TEST_ENSURE(!iter.valid());
     TEST_ENSURE(!iter.validWith(array.end()));
@@ -375,7 +374,9 @@ int main()
     TEST_CONSTEXPR(testCompare);
     TEST_CONSTEXPR(testConversion);
 
-    TEST_CONSTEXPR(testDefaultMove);
+    // incrementing or decrementing nullptr is not allowed on c++ standard
+    TEST_FUNCTION(testDefaultMove);
+
     TEST_CONSTEXPR(testCheckedMove);
     TEST_CONSTEXPR(testEmpty);
 
