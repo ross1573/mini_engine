@@ -4,7 +4,8 @@ module;
 
 export module mini.core:type.compare;
 
-import :type.operation;
+import :type.transform;
+import :type.convert;
 import :type.common;
 
 namespace mini {

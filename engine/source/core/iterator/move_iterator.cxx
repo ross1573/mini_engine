@@ -1,8 +1,9 @@
 export module mini.core:move_iterator;
 
 import :type.config;
-import :type.operation;
+import :type.transform;
 import :type.compare;
+import :type.convert;
 import :iterator;
 
 namespace mini {

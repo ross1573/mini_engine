@@ -2,7 +2,8 @@ export module mini.core;
 
 export import :type.config;
 export import :type.category;
-export import :type.operation;
+export import :type.match;
+export import :type.transform;
 export import :type.convert;
 export import :type.common;
 export import :type.compare;

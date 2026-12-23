@@ -1,7 +1,8 @@
 export module mini.core:string_type;
 
 import :type.config;
-import :type.operation;
+import :type.match;
+import :type.transform;
 
 namespace mini {
 

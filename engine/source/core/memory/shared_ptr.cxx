@@ -1,8 +1,11 @@
 export module mini.core:shared_ptr;
 
+import :type.config;
 import :type.category;
-import :type.operation;
+import :type.transform;
 import :type.convert;
+import :type.compare;
+import :type.construct;
 import :assert;
 import :move;
 import :swap;

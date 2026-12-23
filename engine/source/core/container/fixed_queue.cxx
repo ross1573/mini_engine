@@ -1,7 +1,6 @@
 export module mini.core:fixed_queue;
 
 import :type.config;
-import :type.category;
 import :type.construct;
 import :type.compare;
 import :type.object;

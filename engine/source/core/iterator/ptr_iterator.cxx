@@ -1,7 +1,7 @@
 export module mini.core:ptr_iterator;
 
 import :type.config;
-import :type.operation;
+import :type.transform;
 import :type.category;
 import :type.convert;
 import :type.compare;

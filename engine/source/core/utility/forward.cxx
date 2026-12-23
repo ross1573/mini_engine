@@ -1,6 +1,6 @@
 export module mini.core:forward;
 
-import :type.operation;
+import :type.transform;
 
 namespace mini {
 

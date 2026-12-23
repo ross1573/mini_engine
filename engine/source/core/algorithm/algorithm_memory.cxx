@@ -1,6 +1,7 @@
 export module mini.core:algorithm_memory;
 
-import :type.operation;
+import :type.match;
+import :type.transform;
 import :type.assign;
 import :cmemory;
 import :memory_operation;

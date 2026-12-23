@@ -6,7 +6,7 @@ export module mini.core:type.assign;
 
 import :type.category;
 import :type.common;
-import :type.operation;
+import :type.transform;
 import :forward;
 
 namespace mini {

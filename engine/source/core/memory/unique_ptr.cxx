@@ -4,6 +4,7 @@ import :type.config;
 import :type.category;
 import :type.convert;
 import :type.compare;
+import :type.construct;
 import :assert;
 import :swap;
 import :exchange;

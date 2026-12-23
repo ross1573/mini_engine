@@ -1,5 +1,6 @@
 export module mini.core:trivial_buffer;
 
+import :type.config;
 import :type.construct;
 import :swap;
 import :exchange;

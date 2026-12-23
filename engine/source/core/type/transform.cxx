@@ -2,27 +2,7 @@ module;
 
 #include <type_traits>
 
-export module mini.core:type.operation;
-
-namespace mini {
-
-template <typename T, typename... Args>
-struct AnyOfImpl {
-    static constexpr bool value = (std::is_same<T, Args>::value || ...);
-};
-
-template <typename T>
-struct AnyOfImpl<T> {
-    static constexpr bool value = false;
-};
-
-export template <typename T, typename... Args>
-concept AnyOfT = AnyOfImpl<T, Args...>::value;
-
-export template <typename T, typename U>
-concept SameAsT = std::is_same<T, U>::value;
-
-} // namespace mini
+export module mini.core:type.transform;
 
 namespace mini {
 

@@ -1,8 +1,7 @@
 export module mini.core:weak_ptr;
 
+import :type.config;
 import :type.category;
-import :type.convert;
-import :type.compare;
 import :move;
 import :swap;
 import :shared_counter;

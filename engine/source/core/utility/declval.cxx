@@ -1,7 +1,7 @@
 export module mini.core:declval;
 
 import :type.config;
-import :type.operation;
+import :type.transform;
 
 namespace mini {
 

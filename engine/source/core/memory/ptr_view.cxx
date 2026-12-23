@@ -3,6 +3,7 @@ export module mini.core:ptr_view;
 import :type.config;
 import :type.category;
 import :type.compare;
+import :type.convert;
 import :assert;
 import :memory_operation;
 

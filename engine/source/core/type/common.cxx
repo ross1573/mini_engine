@@ -4,7 +4,8 @@ module;
 
 export module mini.core:type.common;
 
-import :type.operation;
+import :type.match;
+import :type.transform;
 import :type.convert;
 
 namespace mini {

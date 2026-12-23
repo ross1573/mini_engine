@@ -1,6 +1,6 @@
 export module mini.core:move;
 
-import :type.operation;
+import :type.transform;
 
 namespace mini {
 

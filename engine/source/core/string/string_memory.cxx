@@ -6,7 +6,7 @@ module;
 export module mini.core:string_memory;
 
 import :type.config;
-import :type.operation;
+import :type.match;
 import :numeric_limit;
 import :string_type;
 

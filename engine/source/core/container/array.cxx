@@ -1,9 +1,9 @@
 export module mini.core:array;
 
 import :type.config;
-import :type.category;
 import :type.construct;
 import :type.compare;
+import :type.convert;
 import :type.object;
 import :assert;
 import :forward;

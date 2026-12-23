@@ -4,7 +4,7 @@ module;
 
 export module mini.core:type.category;
 
-import :type.operation;
+import :type.transform;
 
 namespace mini {
 

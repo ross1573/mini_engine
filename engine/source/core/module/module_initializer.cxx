@@ -1,6 +1,6 @@
 export module mini.core:module_initializer;
 
-import :type.operation;
+import :type.match;
 import :type.construct;
 import :type.object;
 import :string_view;

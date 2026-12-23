@@ -14,7 +14,8 @@ module;
 export module mini.core:string;
 
 import :type.config;
-import :type.operation;
+import :type.match;
+import :type.compare;
 import :assert;
 import :move;
 import :swap;

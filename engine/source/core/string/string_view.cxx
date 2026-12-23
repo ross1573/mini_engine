@@ -2,6 +2,7 @@ export module mini.core:string_view;
 
 import :type.config;
 import :type.convert;
+import :type.compare;
 import :assert;
 import :cmemory;
 import :algorithm_memory;
@@ -351,7 +352,7 @@ constexpr bool operator==(BasicStringView<T> lhs, BasicStringView<T> rhs) noexce
 
 export template <CharT T, CharT U>
 constexpr bool operator==(BasicStringView<T> lhs, BasicStringView<U> rhs) noexcept
-    requires EqualityComparableWithT<T, U>
+    requires(EqualityComparableWithT<T, U>)
 {
     size_t size = lhs.size();
     if (size != rhs.size()) {
@@ -386,7 +387,7 @@ constexpr bool operator==(BasicStringView<T> str, U const& src) noexcept
 
 export template <CharT T, CharT U, StringLikeT<U> ViewU>
 constexpr bool operator==(BasicStringView<T> str, ViewU const& src) noexcept
-    requires EqualityComparableWithT<T, U>
+    requires(EqualityComparableWithT<T, U>)
 {
     BasicStringView<U> view = src;
     size_t size = str.size();

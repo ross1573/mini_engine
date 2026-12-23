@@ -7,7 +7,7 @@ module;
 export module mini.core:math_type;
 
 import :type.config;
-import :type.operation;
+import :type.match;
 import :type.convert;
 
 namespace mini {

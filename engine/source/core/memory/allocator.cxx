@@ -5,7 +5,10 @@ module;
 export module mini.core:allocator;
 
 import :type.config;
+import :type.category;
+import :type.match;
 import :type.callable;
+import :type.object;
 import :assert;
 import :numeric_limit;
 import :memory_operation;

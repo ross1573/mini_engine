@@ -4,10 +4,14 @@ module;
 
 export module mini.core:iterator;
 
-import :type.operation;
+import :type.config;
+import :type.category;
+import :type.match;
 import :type.convert;
 import :type.compare;
 import :type.object;
+import :forward;
+import :move;
 
 namespace mini {
 

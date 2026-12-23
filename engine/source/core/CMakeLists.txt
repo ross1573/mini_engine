@@ -20,17 +20,18 @@ target_sources(mini.core
 PUBLIC
     FILE_SET type TYPE CXX_MODULES
     FILES
-        type/type_config.cxx
-        type/type_category.cxx
-        type/type_operation.cxx
-        type/type_convert.cxx
-        type/type_common.cxx
-        type/type_compare.cxx
-        type/type_callable.cxx
-        type/type_assign.cxx
-        type/type_construct.cxx
-        type/type_destruct.cxx
-        type/type_object.cxx
+        type/config.cxx
+        type/category.cxx
+        type/match.cxx
+        type/transform.cxx
+        type/convert.cxx
+        type/common.cxx
+        type/compare.cxx
+        type/callable.cxx
+        type/assign.cxx
+        type/construct.cxx
+        type/destruct.cxx
+        type/object.cxx
 )
 
 target_sources(mini.core

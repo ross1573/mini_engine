@@ -4,7 +4,9 @@ module;
 
 export module mini.core:memory_operation;
 
-import :type.operation;
+import :type.config;
+import :type.category;
+import :type.transform;
 import :type.construct;
 import :assert;
 import :move;

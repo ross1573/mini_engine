@@ -1,8 +1,8 @@
 export module mini.core:fixed_buffer;
 
+import :type.config;
 import :type.common;
 import :type.construct;
-import :type.destruct;
 import :numeric_limit;
 
 namespace mini::memory {
