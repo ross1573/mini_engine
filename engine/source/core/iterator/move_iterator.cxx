@@ -4,6 +4,7 @@ import :type.config;
 import :type.transform;
 import :type.compare;
 import :type.convert;
+import :move;
 import :iterator;
 
 namespace mini {
@@ -26,17 +27,19 @@ public:
     constexpr MoveIterator() noexcept = default;
     explicit constexpr MoveIterator(T iter);
 
+    template <ForwardIteratorT U>
+    constexpr MoveIterator(MoveIterator<U> const& other)
+        requires(ConvertibleToT<U const&, T>);
+
     [[nodiscard]] constexpr T const& base() const& noexcept;
     [[nodiscard]] constexpr T base() && noexcept;
+
     [[nodiscard]] constexpr Pointer address() const noexcept;
     [[nodiscard]] constexpr bool valid() const;
-    [[nodiscard]] constexpr bool validWith(MoveIterator const& other) const;
 
-    constexpr bool increment();
-    constexpr bool decrement()
-        requires(BidirectionalIteratorT<T>);
-    constexpr bool advance(offset_t offset)
-        requires(RandomAccessIteratorT<T>);
+    template <ForwardIteratorT U>
+    [[nodiscard]] constexpr bool ownerEquals(MoveIterator<U> const& other)
+        requires(ConvertibleToT<U const&, T>);
 
     [[nodiscard]] constexpr Pointer operator->() const;
     [[nodiscard]] constexpr Reference operator*() const;
@@ -44,10 +47,10 @@ public:
         requires(RandomAccessIteratorT<T>);
 
     constexpr MoveIterator& operator++();
-    constexpr MoveIterator operator++(int32);
+    constexpr MoveIterator operator++(int);
     constexpr MoveIterator& operator--()
         requires(BidirectionalIteratorT<T>);
-    constexpr MoveIterator operator--(int32)
+    constexpr MoveIterator operator--(int)
         requires(BidirectionalIteratorT<T>);
     constexpr MoveIterator& operator+=(offset_t offset)
         requires(RandomAccessIteratorT<T>);
@@ -57,10 +60,6 @@ public:
         requires(RandomAccessIteratorT<T>);
     constexpr MoveIterator operator-(offset_t offset) const
         requires(RandomAccessIteratorT<T>);
-
-    template <ForwardIteratorT U>
-    constexpr MoveIterator(MoveIterator<U> const& other)
-        requires(ConvertibleToT<U const&, T>);
 
     template <ForwardIteratorT U>
     constexpr MoveIterator& operator=(MoveIterator<U> const& other)
@@ -115,29 +114,11 @@ constexpr bool MoveIterator<T>::valid() const
 }
 
 template <ForwardIteratorT T>
-constexpr bool MoveIterator<T>::validWith(MoveIterator const& other) const
+template <ForwardIteratorT U>
+constexpr bool MoveIterator<T>::ownerEquals(MoveIterator<U> const& other)
+    requires(ConvertibleToT<U const&, T>)
 {
-    return m_iter.validWith(other.base());
-}
-
-template <ForwardIteratorT T>
-constexpr bool MoveIterator<T>::increment()
-{
-    return m_iter.increment();
-}
-
-template <ForwardIteratorT T>
-constexpr bool MoveIterator<T>::decrement()
-    requires(BidirectionalIteratorT<T>)
-{
-    return m_iter.decrement();
-}
-
-template <ForwardIteratorT T>
-constexpr bool MoveIterator<T>::advance(offset_t offset)
-    requires(RandomAccessIteratorT<T>)
-{
-    return m_iter.advance(offset);
+    return m_iter.ownerEquals(other.m_iter);
 }
 
 template <ForwardIteratorT T>
@@ -149,14 +130,14 @@ constexpr MoveIterator<T>::Pointer MoveIterator<T>::operator->() const
 template <ForwardIteratorT T>
 constexpr MoveIterator<T>::Reference MoveIterator<T>::operator*() const
 {
-    return static_cast<Reference>(*m_iter);
+    return moveCast(*m_iter);
 }
 
 template <ForwardIteratorT T>
 constexpr MoveIterator<T>::Reference MoveIterator<T>::operator[](offset_t offset) const
     requires(RandomAccessIteratorT<T>)
 {
-    return static_cast<Reference>(m_iter[offset]);
+    return moveCast(m_iter[offset]);
 }
 
 template <ForwardIteratorT T>
@@ -167,7 +148,7 @@ constexpr MoveIterator<T>& MoveIterator<T>::operator++()
 }
 
 template <ForwardIteratorT T>
-constexpr MoveIterator<T> MoveIterator<T>::operator++(int32)
+constexpr MoveIterator<T> MoveIterator<T>::operator++(int)
 {
     MoveIterator<T> tmp(*this);
     ++(*this);
@@ -183,7 +164,7 @@ constexpr MoveIterator<T>& MoveIterator<T>::operator--()
 }
 
 template <ForwardIteratorT T>
-constexpr MoveIterator<T> MoveIterator<T>::operator--(int32)
+constexpr MoveIterator<T> MoveIterator<T>::operator--(int)
     requires(BidirectionalIteratorT<T>)
 {
     MoveIterator<T> tmp(*this);
@@ -272,6 +253,12 @@ constexpr auto operator<=>(MoveIterator<T> const& lhs, MoveIterator<U> const& rh
     requires(ThreeWayComparableWithT<T, U>)
 {
     return lhs.base() <=> rhs.base();
+}
+
+export template <RandomAccessIteratorT T>
+[[nodiscard]] constexpr bool validRange(MoveIterator<T> const& lhs, MoveIterator<T> const& rhs)
+{
+    return validRange(lhs.base(), rhs.base());
 }
 
 } // namespace mini

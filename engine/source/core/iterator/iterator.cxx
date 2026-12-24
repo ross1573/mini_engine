@@ -9,6 +9,7 @@ import :type.category;
 import :type.match;
 import :type.convert;
 import :type.compare;
+import :type.construct;
 import :type.object;
 import :forward;
 import :move;
@@ -17,6 +18,7 @@ namespace mini {
 
 export template <typename T>
 concept ForwardIteratorT =                         //
+    DefaultConstructibleT<T> &&                    //
     CopyableT<T> &&                                //
     EqualityComparableT<T> &&                      //
     !ConvertibleToT<size_t, T> &&                  //
@@ -26,8 +28,7 @@ concept ForwardIteratorT =                         //
     requires(T iter, T const citer, T const other) //
 {
     { citer.valid() } -> BooleanTestableT;
-    { citer.validWith(other) } -> BooleanTestableT;
-    { iter.increment() } -> BooleanTestableT;
+    { citer.ownerEquals(other) } -> BooleanTestableT;
 
     { citer.address() } -> SameAsT<typename T::Pointer>;
     { citer.operator->() } -> SameAsT<typename T::Pointer>;
@@ -42,8 +43,6 @@ concept BidirectionalIteratorT = //
     ForwardIteratorT<T> &&       //
     requires(T iter)             //
 {
-    { iter.decrement() } -> BooleanTestableT;
-
     { --iter } -> SameAsT<T &>;
     { iter-- } -> SameAsT<T>;
 };
@@ -54,7 +53,7 @@ concept RandomAccessIteratorT =                                     //
     ComparableT<T> &&                                               //
     requires(T iter, T const citer, T const other, offset_t offset) //
 {
-    { iter.advance(offset) } -> BooleanTestableT;
+    { validRange(citer, other) } -> BooleanTestableT;
 
     { iter += offset } -> SameAsT<T &>;
     { iter -= offset } -> SameAsT<T &>;
@@ -69,7 +68,7 @@ export template <typename T, typename U>
 concept IteratorCopyableFromT = //
     ForwardIteratorT<T> &&      //
     ForwardIteratorT<U> &&      //
-    requires(T iter, U value) { *iter = forwardCast<typename U::Value>(*value); };
+    requires(T iter, U value) { *iter = forwardCast<U>(*value); };
 
 export template <typename T, typename U>
 concept IteratorMovableFromT = //
@@ -141,29 +140,23 @@ constexpr T::ConstIterator cend(T const &iter)
 } // namespace mini
 
 // NOLINTBEGIN
-export namespace std {
+namespace std {
 
 template <mini::ForwardIteratorT T>
-struct iterator_traits<T> {
-    typedef std::forward_iterator_tag iterator_category;
-    typedef T::Value value_type;
-    typedef T::Pointer pointer;
-    typedef T::Reference reference;
-    typedef mini::offset_t difference_type;
-};
+consteval auto iteratorCategory()
+{
+    if constexpr (mini::RandomAccessIteratorT<T>) {
+        return std::random_access_iterator_tag{};
+    } else if constexpr (mini::BidirectionalIteratorT<T>) {
+        return std::bidirectional_iterator_tag{};
+    } else {
+        return std::forward_iterator_tag{};
+    }
+}
 
-template <mini::BidirectionalIteratorT T>
+export template <mini::ForwardIteratorT T>
 struct iterator_traits<T> {
-    typedef std::bidirectional_iterator_tag iterator_category;
-    typedef T::Value value_type;
-    typedef T::Pointer pointer;
-    typedef T::Reference reference;
-    typedef mini::offset_t difference_type;
-};
-
-template <mini::RandomAccessIteratorT T>
-struct iterator_traits<T> {
-    typedef std::random_access_iterator_tag iterator_category;
+    typedef decltype(iteratorCategory<T>()) iterator_category;
     typedef T::Value value_type;
     typedef T::Pointer pointer;
     typedef T::Reference reference;
