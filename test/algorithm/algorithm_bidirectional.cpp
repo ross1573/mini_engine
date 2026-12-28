@@ -28,19 +28,13 @@ public:
     }
 
     constexpr bool valid() const { return m_ptr != nullptr && m_ptr >= m_begin && m_ptr < m_end; }
-    constexpr bool validWith(BidirectionalIter const& other) const
+    constexpr bool validWith(BidirectionalIter other) const
     {
-        return valid() && m_begin == other.m_begin && m_ptr <= other.m_ptr && other.m_ptr <= m_end;
-    }
-
-    constexpr bool increment()
-    {
-        if (m_ptr + 1 >= m_end) {
+        if (m_begin == nullptr || m_begin != other.m_begin || m_end != other.m_end) {
             return false;
         }
 
-        ++m_ptr;
-        return true;
+        return valid() && other.m_ptr >= m_begin && other.m_ptr <= m_end;
     }
 
     constexpr Pointer address() const { return m_ptr; }
@@ -58,16 +52,6 @@ public:
         BidirectionalIter tmp(*this);
         ++m_ptr;
         return tmp;
-    }
-
-    constexpr bool decrement()
-    {
-        if (m_ptr <= m_begin) {
-            return false;
-        }
-
-        --m_ptr;
-        return true;
     }
 
     constexpr BidirectionalIter& operator--()

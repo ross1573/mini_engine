@@ -41,14 +41,15 @@ public:
         return Iterator(m_begin + index, m_capacity, m_buffer, this);
     }
 
-    [[nodiscard]] constexpr bool validIterator(ConstIterator iter) const noexcept
+    [[nodiscard]] constexpr bool valid(ConstIterator iter) const noexcept
     {
-        return iter.m_offset >= m_begin && iter.m_offset < m_begin + m_size;
+        return iter.m_begin == m_buffer && iter.m_offset >= m_begin && iter.m_offset < m_begin + m_size;
     }
 
-    [[nodiscard]] constexpr bool validRange(ConstIterator first, ConstIterator last) const noexcept
+    [[nodiscard]] constexpr bool validWith(ConstIterator first, ConstIterator last) const noexcept
     {
-        return validIterator(first) && last.m_offset >= first.m_offset && last.m_offset <= m_begin + m_size;
+        return valid(first) && last.m_begin == m_buffer && last.m_offset >= m_begin &&
+               last.m_offset <= m_begin + m_size;
     }
 };
 
@@ -108,13 +109,7 @@ template <typename T>
     MockCircular<mini::int32>::Iterator iter;
     TEST_ENSURE(!iter.valid());
     TEST_ENSURE(!iter.validWith(iter));
-    TEST_ENSURE(!iter.reset());
-    TEST_ENSURE(!iter.finish());
-    TEST_ENSURE(!iter.increment());
-    TEST_ENSURE(!iter.decrement());
-    TEST_ENSURE(!iter.advance(0));
-    TEST_ENSURE(!iter.advance(1));
-    TEST_ENSURE(!iter.advance(-1));
+    iter.reset();
     TEST_ENSURE(iter == MockCircular<mini::int32>::Iterator());
 
     return 0;
@@ -146,41 +141,70 @@ template <typename T>
     TEST_ENSURE(!circular.end().valid());
     TEST_ENSURE(!(circular.begin() - 1).valid());
 
-    TEST_ENSURE(circular.begin().validWith(circular.end()));
-    TEST_ENSURE(circular.begin().validWith(circular.begin()));
-    TEST_ENSURE(circular.at(1).validWith(circular.at(2)));
-    TEST_ENSURE(!circular.end().validWith(circular.begin()));
-    TEST_ENSURE(!circular.at(2).validWith(circular.at(1)));
-    TEST_ENSURE(!circular.begin().validWith(circular.end() + 1));
-
     MockCircular<mini::int32> const& constCircular = circular;
     TEST_ENSURE(constCircular.begin().valid());
+    TEST_ENSURE((constCircular.begin() + 2).valid());
     TEST_ENSURE(!constCircular.end().valid());
-    TEST_ENSURE(constCircular.begin().validWith(constCircular.end()));
-    TEST_ENSURE((constCircular.begin() + 1).validWith(constCircular.begin() + 2));
-    TEST_ENSURE(!constCircular.end().validWith(constCircular.begin()));
-    TEST_ENSURE(!(constCircular.begin() + 2).validWith(constCircular.begin() + 1));
-    TEST_ENSURE(!constCircular.begin().validWith(constCircular.end() + 1));
+    TEST_ENSURE(!(constCircular.begin() - 1).valid());
 
     return 0;
 }
 
-[[no_inline]] constexpr mini::int32 testResetFinish()
+[[no_inline]] constexpr mini::int32 testValidWith()
+{
+    mini::int32 buffer[4] = {};
+    MockCircular<mini::int32> circular(buffer, 4, 2, 3);
+
+    TEST_ENSURE(circular.begin().validWith(circular.end()));
+    TEST_ENSURE(circular.begin().validWith(circular.begin()));
+    TEST_ENSURE(circular.at(1).validWith(circular.at(2)));
+    TEST_ENSURE(circular.at(2).validWith(circular.end()));
+    TEST_ENSURE(circular.at(2).validWith(circular.at(1)));
+    TEST_ENSURE(circular.at(2).validWith(circular.begin()));
+    TEST_ENSURE(!circular.end().validWith(circular.begin()));
+    TEST_ENSURE(!circular.end().validWith(circular.end()));
+    TEST_ENSURE(!circular.begin().validWith(circular.end() + 1));
+    TEST_ENSURE(!circular.begin().validWith(circular.begin() - 1));
+    TEST_ENSURE(!(circular.begin() - 1).validWith(circular.end()));
+
+    TEST_ENSURE(!circular.begin().validWith(MockCircular<mini::int32>::Iterator()));
+    TEST_ENSURE(!MockCircular<mini::int32>::Iterator().validWith(circular.end()));
+    TEST_ENSURE(!MockCircular<mini::int32>::Iterator().validWith(MockCircular<mini::int32>::Iterator()));
+
+    MockCircular<mini::int32> const& constCircular = circular;
+    TEST_ENSURE(constCircular.begin().validWith(constCircular.end()));
+    TEST_ENSURE((constCircular.begin() + 1).validWith(constCircular.begin() + 2));
+    TEST_ENSURE((constCircular.begin() + 2).validWith(constCircular.begin() + 1));
+    TEST_ENSURE(!constCircular.end().validWith(constCircular.begin()));
+    TEST_ENSURE(!constCircular.begin().validWith(constCircular.end() + 1));
+    TEST_ENSURE(!MockCircular<mini::int32>::ConstIterator().validWith(constCircular.end()));
+
+    TEST_ENSURE(constCircular.begin().validWith(circular.end()));
+    TEST_ENSURE(circular.begin().validWith(constCircular.end()));
+    TEST_ENSURE((constCircular.begin() + 2).validWith(circular.at(1)));
+    TEST_ENSURE(!constCircular.end().validWith(circular.begin()));
+    TEST_ENSURE(!circular.end().validWith(constCircular.begin()));
+
+    return 0;
+}
+
+[[no_inline]] constexpr mini::int32 testReset()
 {
     mini::int32 buffer[4] = {};
     MockCircular<mini::int32> circular(buffer, 4, 3, 3);
 
-    MockCircular<mini::int32>::Iterator iter = circular.at(1);
-    TEST_ENSURE(iter.finish());
-    TEST_ENSURE(iter == circular.end());
-    TEST_ENSURE(iter.reset());
+    MockCircular<mini::int32>::Iterator iter = circular.at(2);
+    iter.reset();
+    TEST_ENSURE(iter == circular.begin());
+    TEST_ENSURE(iter.address() == buffer + 3);
+
+    iter = circular.end();
+    iter.reset();
     TEST_ENSURE(iter == circular.begin());
 
     MockCircular<mini::int32> const& constCircular = circular;
-    MockCircular<mini::int32>::ConstIterator citer = constCircular.begin() + 1;
-    TEST_ENSURE(citer.finish());
-    TEST_ENSURE(citer == constCircular.end());
-    TEST_ENSURE(citer.reset());
+    MockCircular<mini::int32>::ConstIterator citer = constCircular.end();
+    citer.reset();
     TEST_ENSURE(citer == constCircular.begin());
     TEST_ENSURE(citer.address() == buffer + 3);
 
@@ -296,19 +320,20 @@ template <typename T>
     TEST_ENSURE(citer.address() == buffer + 2);
     TEST_ENSURE(*citer == 2);
     TEST_ENSURE(citer.valid());
-    TEST_ENSURE(citer.increment());
-    TEST_ENSURE(*citer == 3);
+    TEST_ENSURE(citer.validWith(iter));
+    TEST_ENSURE(citer.validWith(circular.end()));
 
     MockCircular<mini::int32>::ConstIterator implicit = iter;
     TEST_ENSURE(implicit == iter);
-    TEST_ENSURE(implicit.finish());
-    TEST_ENSURE(implicit == circular.end());
+    TEST_ENSURE(implicit.validWith(circular.begin()));
 
     MockCircular<mini::int32>::ConstIterator assigned;
     TEST_ENSURE(!assigned.valid());
+    TEST_ENSURE(!assigned.validWith(iter));
     TEST_ENSURE(&(assigned = iter) == &assigned);
     TEST_ENSURE(assigned == iter);
     TEST_ENSURE(assigned.valid());
+    TEST_ENSURE(assigned.validWith(iter));
 
     Derived derived[2] = {};
     MockCircular<Derived> derivedCircular(derived, 2, 1, 2);
@@ -326,46 +351,6 @@ template <typename T>
     return 0;
 }
 
-[[no_inline]] constexpr mini::int32 testCheckedMove()
-{
-    mini::int32 buffer[] = {3, 4, 0, 1, 2};
-    MockCircular<mini::int32> circular(buffer, 5, 3, 4);
-    MockCircular<mini::int32>::Iterator iter = circular.begin();
-
-    TEST_ENSURE(!iter.decrement());
-    TEST_ENSURE(iter == circular.begin());
-
-    TEST_ENSURE(iter.increment());
-    TEST_ENSURE(*iter == 2);
-    TEST_ENSURE(iter.increment());
-    TEST_ENSURE(*iter == 3);
-    TEST_ENSURE(iter.address() == buffer);
-    TEST_ENSURE(iter.decrement());
-    TEST_ENSURE(*iter == 2);
-
-    TEST_ENSURE(iter.advance(2));
-    TEST_ENSURE(*iter == 4);
-    TEST_ENSURE(!iter.increment());
-    TEST_ENSURE(*iter == 4);
-    TEST_ENSURE(!iter.advance(1));
-    TEST_ENSURE(*iter == 4);
-    TEST_ENSURE(!iter.advance(5));
-    TEST_ENSURE(*iter == 4);
-
-    TEST_ENSURE(iter.advance(-3));
-    TEST_ENSURE(*iter == 1);
-    TEST_ENSURE(!iter.advance(-1));
-    TEST_ENSURE(*iter == 1);
-    TEST_ENSURE(iter.advance(0));
-    TEST_ENSURE(*iter == 1);
-
-    TEST_ENSURE(iter.finish());
-    TEST_ENSURE(iter.decrement());
-    TEST_ENSURE(*iter == 4);
-
-    return 0;
-}
-
 [[no_inline]] constexpr mini::int32 testLargeOffset()
 {
     mini::int32 buffer[] = {3, 4, 0, 1, 2};
@@ -376,39 +361,42 @@ template <typename T>
     TEST_ENSURE(*iter == 1);
     TEST_ENSURE(*(iter + 2) == 3);
     TEST_ENSURE((iter + 2).address() == buffer);
-    TEST_ENSURE(!iter.decrement());
+    TEST_ENSURE(!(iter - 1).valid());
 
-    TEST_ENSURE(iter.advance(3));
+    iter += 3;
+    TEST_ENSURE(iter.valid());
     TEST_ENSURE(*iter == 4);
     TEST_ENSURE(iter.address() == buffer + 1);
-    TEST_ENSURE(!iter.increment());
+    TEST_ENSURE(!(iter + 1).valid());
 
     TEST_ENSURE(circular.end().address() == buffer + 2);
     TEST_ENSURE(circular.end() - circular.begin() == 4);
+    TEST_ENSURE(circular.begin().validWith(circular.end()));
 
     return 0;
 }
 
-[[no_inline]] constexpr mini::int32 testAdvanceBeyondCapacity()
+[[no_inline]] constexpr mini::int32 testBeyondCapacity()
 {
     mini::int32 buffer[] = {3, 4, 5, 1, 2};
     MockCircular<mini::int32> circular(buffer, 5, 13, 5);
     MockCircular<mini::int32>::Iterator iter = circular.begin();
 
-    TEST_ENSURE(!iter.advance(5));
-    TEST_ENSURE(iter == circular.begin());
-    TEST_ENSURE(!iter.advance(6));
-    TEST_ENSURE(iter == circular.begin());
+    TEST_ENSURE((iter + 5) == circular.end());
+    TEST_ENSURE((iter + 5).address() == iter.address());
+    TEST_ENSURE((iter + 5) != iter);
+    TEST_ENSURE(!(iter + 5).valid());
+    TEST_ENSURE(!(iter + 6).valid());
+    TEST_ENSURE(!iter.validWith(iter + 6));
 
     iter = circular.at(4);
-    TEST_ENSURE(!iter.advance(-5));
-    TEST_ENSURE(iter == circular.at(4));
     TEST_ENSURE(*iter == 5);
-    TEST_ENSURE(!iter.advance(-6));
-    TEST_ENSURE(iter == circular.at(4));
-    TEST_ENSURE(*iter == 5);
+    TEST_ENSURE(!(iter - 5).valid());
+    TEST_ENSURE(!(iter - 6).valid());
+    TEST_ENSURE((iter - 5).address() == iter.address());
+    TEST_ENSURE(!(iter - 5).validWith(iter));
 
-    TEST_ENSURE(iter.advance(-4));
+    iter -= 4;
     TEST_ENSURE(iter == circular.begin());
     TEST_ENSURE(*iter == 1);
 
@@ -421,16 +409,12 @@ template <typename T>
     MockCircular<mini::int32> circular(buffer, 3, 0, 3);
     MockCircular<mini::int32>::Iterator iter = circular.begin();
 
-    TEST_ENSURE(!iter.decrement());
-    TEST_ENSURE(iter == circular.begin());
-    TEST_ENSURE(!iter.advance(-1));
-    TEST_ENSURE(iter == circular.begin());
     TEST_ENSURE(*iter == 1);
 
-    TEST_ENSURE(!iter.advance(3));
-    TEST_ENSURE(iter.advance(2));
+    TEST_ENSURE(!(iter + 3).valid());
+    iter += 2;
+    TEST_ENSURE(iter.valid());
     TEST_ENSURE(*iter == 3);
-    TEST_ENSURE(!iter.increment());
 
     TEST_ENSURE(circular.end().address() == buffer);
     TEST_ENSURE(circular.end() != circular.begin());
@@ -448,12 +432,8 @@ template <typename T>
     TEST_ENSURE(iter == circular.end());
     TEST_ENSURE(!iter.valid());
     TEST_ENSURE(!iter.validWith(circular.end()));
-    TEST_ENSURE(!iter.increment());
-    TEST_ENSURE(!iter.decrement());
-    TEST_ENSURE(!iter.advance(0));
-    TEST_ENSURE(iter.reset());
+    iter.reset();
     TEST_ENSURE(iter == circular.begin());
-    TEST_ENSURE(iter.finish());
     TEST_ENSURE(iter == circular.end());
 
     return 0;
@@ -468,6 +448,9 @@ template <typename T>
 
     TEST_ENSURE(circular.begin() != otherCircular.begin());
     TEST_ENSURE(circular.end() != otherCircular.end());
+    TEST_ENSURE(!circular.begin().validWith(otherCircular.begin()));
+    TEST_ENSURE(!circular.begin().validWith(otherCircular.end()));
+    TEST_ENSURE(!otherCircular.begin().validWith(circular.end()));
 
     return 0;
 }
@@ -547,16 +530,16 @@ int main()
     TEST_CONSTEXPR(testDefault);
     TEST_CONSTEXPR(testArrow);
     TEST_CONSTEXPR(testValid);
-    TEST_CONSTEXPR(testResetFinish);
+    TEST_CONSTEXPR(testValidWith);
+    TEST_CONSTEXPR(testReset);
     TEST_CONSTEXPR(testIncrementDecrement);
     TEST_CONSTEXPR(testArithmetic);
     TEST_CONSTEXPR(testCompare);
     TEST_CONSTEXPR(testConversion);
 
     TEST_CONSTEXPR(testDefaultAddress);
-    TEST_CONSTEXPR(testCheckedMove);
     TEST_CONSTEXPR(testLargeOffset);
-    TEST_CONSTEXPR(testAdvanceBeyondCapacity);
+    TEST_CONSTEXPR(testBeyondCapacity);
     TEST_CONSTEXPR(testZeroBegin);
     TEST_CONSTEXPR(testEmpty);
     TEST_CONSTEXPR(testDifferentBuffer);

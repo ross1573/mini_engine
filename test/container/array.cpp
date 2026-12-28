@@ -711,13 +711,13 @@ template <typename T>
 [[no_inline]] constexpr mini::int32 testValidIndex()
 {
     Array<mini::int32> empty;
-    TEST_ENSURE(!empty.validIndex(0));
+    TEST_ENSURE(!empty.valid(0));
 
     Array<mini::int32> arr = makeSequence(100);
-    TEST_ENSURE(arr.validIndex(0));
-    TEST_ENSURE(arr.validIndex(99));
-    TEST_ENSURE(!arr.validIndex(100));
-    TEST_ENSURE(!arr.validIndex(110));
+    TEST_ENSURE(arr.valid(0));
+    TEST_ENSURE(arr.valid(99));
+    TEST_ENSURE(!arr.valid(100));
+    TEST_ENSURE(!arr.valid(110));
 
     return 0;
 }
@@ -725,23 +725,30 @@ template <typename T>
 [[no_inline]] constexpr mini::int32 testValidIterator()
 {
     Array<mini::int32> empty;
-    TEST_ENSURE(!empty.validIterator(empty.begin()));
+    TEST_ENSURE(!empty.valid(empty.begin()));
 
     Array<mini::int32> arr = makeSequence(100);
-    TEST_ENSURE(arr.validIterator(arr.begin()));
-    TEST_ENSURE(arr.validIterator(arr.end() - 1));
-    TEST_ENSURE(!arr.validIterator(arr.end()));
-    TEST_ENSURE(!arr.validIterator(arr.end() + 4));
+    TEST_ENSURE(arr.valid(arr.begin()));
+    TEST_ENSURE(arr.valid(arr.end() - 1));
+    TEST_ENSURE(!arr.valid(arr.end()));
+    TEST_ENSURE(!arr.valid(arr.end() + 4));
+    TEST_ENSURE(!arr.valid(Array<mini::int32>::ConstIterator()));
 
     return 0;
 }
 
-[[no_inline]] constexpr mini::int32 testValidRange()
+[[no_inline]] constexpr mini::int32 testValidWith()
 {
     Array<mini::int32> arr = makeSequence(100);
-    TEST_ENSURE(arr.validRange(arr.begin(), arr.end()));
-    TEST_ENSURE(arr.validRange(arr.begin() + 10, arr.begin() + 20));
-    TEST_ENSURE(arr.validRange(arr.begin() + 10, arr.begin() + 10));
+    TEST_ENSURE(arr.validWith(arr.begin(), arr.end()));
+    TEST_ENSURE(arr.validWith(arr.begin() + 10, arr.begin() + 20));
+    TEST_ENSURE(arr.validWith(arr.begin() + 10, arr.begin() + 10));
+    TEST_ENSURE(arr.validWith(arr.begin() + 20, arr.begin() + 10));
+    TEST_ENSURE(arr.validWith(arr.end() - 1, arr.begin()));
+    TEST_ENSURE(!arr.validWith(arr.end(), arr.begin()));
+    TEST_ENSURE(!arr.validWith(arr.end(), arr.end()));
+    TEST_ENSURE(!arr.validWith(arr.begin(), Array<mini::int32>::ConstIterator()));
+    TEST_ENSURE(!arr.validWith(Array<mini::int32>::ConstIterator(), arr.end()));
 
     return 0;
 }
@@ -1692,14 +1699,15 @@ template <typename T>
     return 0;
 }
 
-[[no_inline]] constexpr mini::int32 testValidRangeInvalid()
+[[no_inline]] constexpr mini::int32 testValidWithInvalid()
 {
     Array<mini::int32> arr = makeSequence(8);
     arr.reserve(16);
 
-    TEST_ENSURE(!arr.validRange(arr.begin(), arr.end() + 1));
-    TEST_ENSURE(!arr.validRange(arr.end() + 1, arr.end() + 2));
-    TEST_ENSURE(!arr.validRange(arr.begin() + 5, arr.begin() + 2));
+    TEST_ENSURE(!arr.validWith(arr.begin(), arr.end() + 1));
+    TEST_ENSURE(!arr.validWith(arr.end() + 1, arr.end() + 2));
+    TEST_ENSURE(!arr.validWith(arr.end() + 1, arr.begin()));
+    TEST_ENSURE(!arr.validWith(arr.begin() + 5, arr.end() + 1));
 
     return 0;
 }
@@ -1888,24 +1896,24 @@ mini::int32 testLifetimePush()
         CopyableObject object(1, &counter);
 
         arr.pushBack(object);
-        TEST_ENSURE(counter.copyCtor == 1);
+        TEST_ENSURE(counter.copyConstruct() == 1);
 
         arr.pushBack(CopyableObject(2, &counter));
-        TEST_ENSURE(counter.copyCtor == 1);
+        TEST_ENSURE(counter.copyConstruct() == 1);
 
         arr.pushBack(6, &counter);
-        TEST_ENSURE(counter.copyCtor == 1);
+        TEST_ENSURE(counter.copyConstruct() == 1);
 
         for (mini::int32 i = 0; i < 64; ++i) {
             arr.pushBack(4, &counter);
         }
 
-        TEST_ENSURE(counter.copyCtor == 1);
+        TEST_ENSURE(counter.copyConstruct() == 1);
         TEST_ENSURE(arr.size() == 67);
         TEST_ENSURE(arr[0] == object);
         TEST_ENSURE(arr[1] == CopyableObject(2, &counter));
     }
-    TEST_ENSURE(counter.ctor + counter.copyCtor + counter.moveCtor == counter.dtor);
+    TEST_ENSURE(counter.construct() + counter.copyConstruct() + counter.moveConstruct() == counter.destruct());
 
     return 0;
 }
@@ -1952,7 +1960,7 @@ mini::int32 testLifetimeBalance()
         assigned = mini::moveCast(arr);
         TEST_ENSURE(arr.empty());
     }
-    TEST_ENSURE(counter.ctor + counter.copyCtor + counter.moveCtor == counter.dtor);
+    TEST_ENSURE(counter.construct() + counter.copyConstruct() + counter.moveConstruct() == counter.destruct());
 
     return 0;
 }
@@ -1965,18 +1973,18 @@ mini::int32 testLifetimeGrowth()
         arr.pushBack(7, &counter);
         arr.pushBack(8, &counter);
         arr.pushBack(9, &counter);
-        TEST_ENSURE(counter.ctor == 3);
-        TEST_ENSURE(counter.copyCtor == 0);
-        TEST_ENSURE(counter.moveCtor == 0);
+        TEST_ENSURE(counter.construct() == 3);
+        TEST_ENSURE(counter.copyConstruct() == 0);
+        TEST_ENSURE(counter.moveConstruct() == 0);
 
         arr.pushBack(10, &counter);
         arr.pushBack(11, &counter);
-        TEST_ENSURE(counter.ctor == 5);
-        TEST_ENSURE(counter.copyCtor == 0);
-        TEST_ENSURE(counter.moveCtor == 4);
+        TEST_ENSURE(counter.construct() == 5);
+        TEST_ENSURE(counter.copyConstruct() == 0);
+        TEST_ENSURE(counter.moveConstruct() == 4);
         TEST_ENSURE(arr.capacity() == 8);
     }
-    TEST_ENSURE(counter.ctor + counter.copyCtor + counter.moveCtor == counter.dtor);
+    TEST_ENSURE(counter.construct() + counter.copyConstruct() + counter.moveConstruct() == counter.destruct());
 
     return 0;
 }
@@ -1995,17 +2003,17 @@ mini::int32 testLifetimeRange()
             arr.pushBack(i, &counter);
         }
 
-        mini::size_t copies = counter.copyCtor;
+        mini::size_t copies = counter.copyConstruct();
         arr.insertRange(1, source.begin(), source.end());
-        TEST_ENSURE(counter.copyCtor == copies + 4);
+        TEST_ENSURE(counter.copyConstruct() == copies + 4);
 
-        copies = counter.copyCtor;
+        copies = counter.copyConstruct();
         arr.insertRange(arr.end() - 1, ArrayView<CopyableObject>(source));
-        TEST_ENSURE(counter.copyCtor == copies + 4);
+        TEST_ENSURE(counter.copyConstruct() == copies + 4);
 
-        copies = counter.copyCtor;
+        copies = counter.copyConstruct();
         arr.append(source);
-        TEST_ENSURE(counter.copyCtor == copies + 4);
+        TEST_ENSURE(counter.copyConstruct() == copies + 4);
         TEST_ENSURE(arr.size() == 18);
         TEST_ENSURE(arr.capacity() == 32);
 
@@ -2030,7 +2038,7 @@ mini::int32 testLifetimeRange()
         arr.assign(source.begin(), source.end());
         TEST_ENSURE(arr == source);
     }
-    TEST_ENSURE(counter.ctor + counter.copyCtor + counter.moveCtor == counter.dtor);
+    TEST_ENSURE(counter.construct() + counter.copyConstruct() + counter.moveConstruct() == counter.destruct());
 
     return 0;
 }
@@ -2320,7 +2328,7 @@ mini::int32 main()
     TEST_CONSTEXPR(testRangeFor);
     TEST_CONSTEXPR(testValidIndex);
     TEST_CONSTEXPR(testValidIterator);
-    TEST_CONSTEXPR(testValidRange);
+    TEST_CONSTEXPR(testValidWith);
 
     TEST_CONSTEXPR(testEqual);
     TEST_CONSTEXPR(testEqualDifferentType);
@@ -2450,7 +2458,7 @@ mini::int32 main()
 
     TEST_CONSTEXPR(testRemoveRangeBoundary);
     TEST_CONSTEXPR(testRemoveRangeEmptyEnds);
-    TEST_CONSTEXPR(testValidRangeInvalid);
+    TEST_CONSTEXPR(testValidWithInvalid);
 
     TEST_CONSTEXPR(testResizeDefault);
     TEST_CONSTEXPR(testResizeSame);

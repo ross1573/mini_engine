@@ -32,18 +32,11 @@ public:
 
     [[nodiscard]] constexpr T* last() const noexcept { return m_end; }
     [[nodiscard]] constexpr bool valid() const noexcept { return m_ptr != m_end; }
-    [[nodiscard]] constexpr bool validWith(ForwardIter const& other) const noexcept
-    {
-        return m_ptr <= other.m_ptr && other.m_ptr <= m_end;
-    }
 
-    constexpr bool increment() noexcept
+    template <typename U>
+    [[nodiscard]] constexpr bool validWith(ForwardIter<U> other) const noexcept
     {
-        if (m_ptr + 1 >= m_end) {
-            return false;
-        }
-        ++m_ptr;
-        return true;
+        return m_end != nullptr && m_end == other.last();
     }
 
     [[nodiscard]] constexpr Pointer address() const noexcept { return m_ptr; }
@@ -77,12 +70,6 @@ public:
     constexpr BidirectionalIter(T* ptr, T* end) noexcept
         : ForwardIter<T>(ptr, end)
     {
-    }
-
-    constexpr bool decrement() noexcept
-    {
-        --this->m_ptr;
-        return true;
     }
 
     constexpr BidirectionalIter& operator++() noexcept
@@ -214,19 +201,56 @@ template <typename T>
 [[no_inline]] constexpr mini::int32 testValid()
 {
     mini::int32 array[] = {1, 2, 3};
-    MoveIterator<ForwardIter<mini::int32>> begin(ForwardIter<mini::int32>(array, array + 3));
-    MoveIterator<ForwardIter<mini::int32>> end(ForwardIter<mini::int32>(array + 3, array + 3));
+    MoveIterator<ForwardIter<mini::int32>> const begin(ForwardIter<mini::int32>(array, array + 3));
+    MoveIterator<ForwardIter<mini::int32>> const end(ForwardIter<mini::int32>(array + 3, array + 3));
 
     TEST_ENSURE(begin.valid());
     TEST_ENSURE(!end.valid());
-    TEST_ENSURE(begin.validWith(end));
-    TEST_ENSURE(!end.validWith(begin));
 
-    TEST_ENSURE(begin.increment());
-    TEST_ENSURE(begin.address() == array + 1);
-    TEST_ENSURE(begin.increment());
-    TEST_ENSURE(!begin.increment());
-    TEST_ENSURE(begin.address() == array + 2);
+    MoveIterator<PtrIterator<mini::int32*>> const ptr(PtrIterator<mini::int32*>(array + 0));
+    TEST_ENSURE(ptr.valid());
+    TEST_ENSURE(!MoveIterator<PtrIterator<mini::int32*>>().valid());
+
+    return 0;
+}
+
+[[no_inline]] constexpr mini::int32 testValidWith()
+{
+    mini::int32 array[] = {1, 2, 3};
+    mini::int32 other[] = {1, 2, 3};
+    MoveIterator<ForwardIter<mini::int32>> const begin(ForwardIter<mini::int32>(array, array + 3));
+    MoveIterator<ForwardIter<mini::int32>> const end(ForwardIter<mini::int32>(array + 3, array + 3));
+    MoveIterator<ForwardIter<mini::int32>> const foreign(ForwardIter<mini::int32>(other, other + 3));
+
+    TEST_ENSURE(begin.validWith(end));
+    TEST_ENSURE(end.validWith(begin));
+    TEST_ENSURE(begin.validWith(begin));
+    TEST_ENSURE(!begin.validWith(foreign));
+    TEST_ENSURE(!foreign.validWith(end));
+    TEST_ENSURE(!begin.validWith(MoveIterator<ForwardIter<mini::int32>>()));
+
+    MoveIterator<ForwardIter<mini::int32 const>> const cbegin(ForwardIter<mini::int32 const>(array, array + 3));
+    TEST_ENSURE(cbegin.validWith(end));
+    TEST_ENSURE(!cbegin.validWith(foreign));
+    TEST_ENSURE(begin.validWith(cbegin));
+
+    mini::ArrayView<mini::int32> view(array, 3);
+    MoveIterator<mini::ArrayView<mini::int32>::ConstIterator> const first(view.begin());
+    MoveIterator<mini::ArrayView<mini::int32>::ConstIterator> const middle(view.begin() + 1);
+    MoveIterator<mini::ArrayView<mini::int32>::ConstIterator> const last(view.end());
+
+    TEST_ENSURE(first.validWith(last));
+    TEST_ENSURE(first.validWith(first));
+    TEST_ENSURE(middle.validWith(last));
+    TEST_ENSURE(middle.validWith(first));
+    TEST_ENSURE(!last.validWith(first));
+    TEST_ENSURE(!first.validWith(MoveIterator<mini::ArrayView<mini::int32>::ConstIterator>()));
+
+    MoveIterator<PtrIterator<mini::int32*>> const ptrFirst(PtrIterator<mini::int32*>(array + 0));
+    MoveIterator<PtrIterator<mini::int32*>> const ptrLast(PtrIterator<mini::int32*>(array + 3));
+    TEST_ENSURE(ptrFirst.validWith(ptrLast));
+    TEST_ENSURE(ptrLast.validWith(ptrFirst));
+    TEST_ENSURE(!ptrFirst.validWith(MoveIterator<PtrIterator<mini::int32*>>()));
 
     return 0;
 }
@@ -350,27 +374,7 @@ template <typename T>
     TEST_ENSURE(cforward.address() == array);
     TEST_ENSURE(cforward.validWith(
         MoveIterator<ForwardIter<mini::int32 const>>(ForwardIter<mini::int32 const>(array + 3, array + 3))));
-
-    return 0;
-}
-
-[[no_inline]] constexpr mini::int32 testCheckedMove()
-{
-    mini::int32 array[] = {1, 2, 3, 4};
-    MoveIterator<PtrIterator<mini::int32*>> iter(PtrIterator<mini::int32*>(array + 0));
-
-    TEST_ENSURE(iter.increment());
-    TEST_ENSURE(iter.address() == array + 1);
-    TEST_ENSURE(iter.decrement());
-    TEST_ENSURE(iter.address() == array);
-    TEST_ENSURE(iter.advance(3));
-    TEST_ENSURE(iter.address() == array + 3);
-    TEST_ENSURE(iter.advance(-2));
-    TEST_ENSURE(iter.address() == array + 1);
-
-    MoveIterator<BidirectionalIter<mini::int32>> bidirectional(BidirectionalIter<mini::int32>(array + 2, array + 4));
-    TEST_ENSURE(bidirectional.decrement());
-    TEST_ENSURE(bidirectional.address() == array + 1);
+    TEST_ENSURE(cforward.validWith(forward));
 
     return 0;
 }
@@ -381,19 +385,17 @@ template <typename T>
     mini::ArrayView<mini::int32> view(array + 1, 3);
     MoveIterator<mini::ArrayView<mini::int32>::ConstIterator> iter(view.begin());
 
-    TEST_ENSURE(!iter.decrement());
-    TEST_ENSURE(iter.address() == array + 1);
-    TEST_ENSURE(!iter.advance(-1));
-    TEST_ENSURE(iter.address() == array + 1);
+    TEST_ENSURE(iter.valid());
+    TEST_ENSURE(!(iter - 1).valid());
+    TEST_ENSURE((iter + 2).valid());
+    TEST_ENSURE(!(iter + 3).valid());
 
-    TEST_ENSURE(iter.advance(2));
-    TEST_ENSURE(iter.address() == array + 3);
-    TEST_ENSURE(!iter.increment());
-    TEST_ENSURE(iter.address() == array + 3);
-    TEST_ENSURE(!iter.advance(1));
-    TEST_ENSURE(iter.address() == array + 3);
-    TEST_ENSURE(!iter.advance(-3));
-    TEST_ENSURE(iter.address() == array + 3);
+    TEST_ENSURE(iter.validWith(iter + 3));
+    TEST_ENSURE((iter + 2).validWith(iter));
+    TEST_ENSURE(!(iter - 1).validWith(iter + 3));
+    TEST_ENSURE(!iter.validWith(iter - 1));
+    TEST_ENSURE(!iter.validWith(iter + 4));
+    TEST_ENSURE(!(iter + 3).validWith(iter + 3));
 
     return 0;
 }
@@ -504,12 +506,12 @@ int main()
     TEST_CONSTEXPR(testArrow);
     TEST_CONSTEXPR(testBase);
     TEST_CONSTEXPR(testValid);
+    TEST_CONSTEXPR(testValidWith);
     TEST_CONSTEXPR(testIncrementDecrement);
     TEST_CONSTEXPR(testArithmetic);
     TEST_CONSTEXPR(testCompare);
     TEST_CONSTEXPR(testConversion);
 
-    TEST_CONSTEXPR(testCheckedMove);
     TEST_CONSTEXPR(testCheckedBounds);
     TEST_CONSTEXPR(testDereferenceWithoutMove);
     TEST_CONSTEXPR(testForwardMove);

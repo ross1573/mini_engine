@@ -22,12 +22,9 @@ public:
     }
 
     [[nodiscard]] constexpr bool valid() const noexcept { return m_ptr != nullptr; }
-    [[nodiscard]] constexpr bool validWith(ForwardIter const& other) const noexcept { return m_ptr <= other.m_ptr; }
-
-    constexpr bool increment()
+    [[nodiscard]] constexpr bool validWith(ForwardIter other) const noexcept
     {
-        ++m_ptr;
-        return true;
+        return m_ptr != nullptr && other.m_ptr != nullptr;
     }
 
     [[nodiscard]] constexpr Pointer address() const noexcept { return m_ptr; }
@@ -57,12 +54,6 @@ public:
     explicit constexpr BidirectionalIter(T* ptr) noexcept
         : ForwardIter<T>(ptr)
     {
-    }
-
-    constexpr bool decrement() noexcept
-    {
-        --this->m_ptr;
-        return true;
     }
 
     constexpr BidirectionalIter& operator++() noexcept
@@ -171,10 +162,68 @@ public:
     return 0;
 }
 
+[[no_inline]] constexpr mini::int32 testValidForward()
+{
+    mini::int32 data[] = {0, 1, 2, 3, 4, 5, 0};
+    mini::ArrayView<mini::int32> view(data + 1, 5);
+
+    TEST_ENSURE(mini::validForward(view.begin(), view.end()));
+    TEST_ENSURE(mini::validForward(view.begin() + 1, view.begin() + 3));
+    TEST_ENSURE(mini::validForward(view.begin() + 4, view.end()));
+    TEST_ENSURE(mini::validForward(view.begin(), view.begin()));
+    TEST_ENSURE(mini::validForward(view.begin() + 2, view.begin() + 2));
+    TEST_ENSURE(mini::validForward(view.end(), view.end()));
+
+    TEST_ENSURE(!mini::validForward(view.begin() + 3, view.begin() + 1));
+    TEST_ENSURE(!mini::validForward(view.end(), view.begin()));
+    TEST_ENSURE(!mini::validForward(view.begin(), view.end() + 1));
+    TEST_ENSURE(!mini::validForward(view.begin() - 1, view.end()));
+    TEST_ENSURE(!mini::validForward(view.begin(), mini::ArrayView<mini::int32>::ConstIterator()));
+
+    PtrIterator<mini::int32*> first(data);
+    PtrIterator<mini::int32*> last(data + 7);
+    TEST_ENSURE(mini::validForward(first, last));
+    TEST_ENSURE(mini::validForward(first, first));
+    TEST_ENSURE(!mini::validForward(last, first));
+    TEST_ENSURE(!mini::validForward(first, PtrIterator<mini::int32*>()));
+
+    return 0;
+}
+
+[[no_inline]] constexpr mini::int32 testValidBackward()
+{
+    mini::int32 data[] = {0, 1, 2, 3, 4, 5, 0};
+    mini::ArrayView<mini::int32> view(data + 1, 5);
+
+    TEST_ENSURE(mini::validBackward(view.begin() + 3, view.begin() + 1));
+    TEST_ENSURE(mini::validBackward(view.begin() + 4, view.begin()));
+    TEST_ENSURE(mini::validBackward(view.begin(), view.begin()));
+    TEST_ENSURE(mini::validBackward(view.begin() + 2, view.begin() + 2));
+    TEST_ENSURE(mini::validBackward(view.end(), view.end()));
+
+    TEST_ENSURE(!mini::validBackward(view.begin() + 1, view.begin() + 3));
+    TEST_ENSURE(!mini::validBackward(view.begin(), view.begin() + 4));
+    TEST_ENSURE(!mini::validBackward(view.end(), view.begin()));
+    TEST_ENSURE(!mini::validBackward(view.begin() + 2, view.end() + 1));
+    TEST_ENSURE(!mini::validBackward(view.begin() - 1, view.begin()));
+    TEST_ENSURE(!mini::validBackward(view.begin() + 2, mini::ArrayView<mini::int32>::ConstIterator()));
+
+    PtrIterator<mini::int32*> first(data);
+    PtrIterator<mini::int32*> last(data + 6);
+    TEST_ENSURE(mini::validBackward(last, first));
+    TEST_ENSURE(mini::validBackward(last, last));
+    TEST_ENSURE(!mini::validBackward(first, last));
+    TEST_ENSURE(!mini::validBackward(last, PtrIterator<mini::int32*>()));
+
+    return 0;
+}
+
 int main()
 {
     TEST_CONSTEXPR(testBeginEnd);
     TEST_CONSTEXPR(testStdIteratorOperations);
+    TEST_CONSTEXPR(testValidForward);
+    TEST_CONSTEXPR(testValidBackward);
 
     return 0;
 }

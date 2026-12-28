@@ -4,7 +4,7 @@ using mini::ArrayView;
 using mini::FixedQueue;
 using mini::InitializerList;
 
-template <typename T, size_t CapN>
+template <typename T, mini::size_t CapN>
 constexpr mini::int32 testQueue(FixedQueue<T, CapN> const& que,
                                 InitializerList<mini::int32> expected,
                                 TestCounter* counter)
@@ -17,7 +17,7 @@ constexpr mini::int32 testQueue(FixedQueue<T, CapN> const& que,
         TEST_ENSURE(que.last() == makeObject<T>(expected.begin()[expected.size() - 1], counter));
     }
 
-    for (size_t i = 0; i < que.size(); ++i) {
+    for (mini::size_t i = 0; i < que.size(); ++i) {
         TEST_ENSURE(que[i] == makeObject<T>(expected.begin()[i], counter));
         TEST_ENSURE(que.at(i) == makeObject<T>(expected.begin()[i], counter));
     }
@@ -25,12 +25,12 @@ constexpr mini::int32 testQueue(FixedQueue<T, CapN> const& que,
     return 0;
 }
 
-template <typename T, size_t CapN>
-constexpr void fill(FixedQueue<T, CapN>& que, size_t count, TestCounter* counter)
+template <typename T, mini::size_t CapN>
+constexpr void fill(FixedQueue<T, CapN>& que, mini::size_t count, TestCounter* counter)
 {
     mini::int32 quecount = 33;
 
-    for (size_t i = 0; i < count; ++i) {
+    for (mini::size_t i = 0; i < count; ++i) {
         que.pushBack(makeObject<T>(++quecount, counter));
     }
 }
@@ -46,7 +46,7 @@ constexpr void fillWrapped(FixedQueue<T, 8>& que, TestCounter* counter)
     }
 }
 
-template <size_t CapN>
+template <mini::size_t CapN>
 constexpr bool sameAs(FixedQueue<mini::int32, CapN> const& que, InitializerList<mini::int32> expected)
 {
     if (que.size() != expected.size()) {
@@ -465,21 +465,21 @@ constexpr mini::int32 testFull()
 constexpr mini::int32 testValidIndex()
 {
     FixedQueue<mini::int32, 4> que;
-    TEST_ENSURE(!que.validIndex(0));
+    TEST_ENSURE(!que.valid(0));
 
     que.pushBack(1);
     que.pushBack(2);
     que.pushBack(3);
-    TEST_ENSURE(que.validIndex(0));
-    TEST_ENSURE(que.validIndex(2));
-    TEST_ENSURE(!que.validIndex(3));
+    TEST_ENSURE(que.valid(0));
+    TEST_ENSURE(que.valid(2));
+    TEST_ENSURE(!que.valid(3));
 
     que.popFront(2);
     que.pushBack(4);
     que.pushBack(5);
     TEST_ENSURE(sameAs(que, {3, 4, 5}));
-    TEST_ENSURE(que.validIndex(2));
-    TEST_ENSURE(!que.validIndex(3));
+    TEST_ENSURE(que.valid(2));
+    TEST_ENSURE(!que.valid(3));
 
     return 0;
 }
@@ -487,39 +487,49 @@ constexpr mini::int32 testValidIndex()
 constexpr mini::int32 testValidIterator()
 {
     FixedQueue<mini::int32, 4> que;
-    TEST_ENSURE(!que.validIterator(que.begin()));
+    TEST_ENSURE(!que.valid(que.begin()));
 
     que.pushBack(1);
     que.pushBack(2);
     que.pushBack(3);
-    TEST_ENSURE(que.validIterator(que.begin()));
-    TEST_ENSURE(que.validIterator(que.end() - 1));
-    TEST_ENSURE(!que.validIterator(que.end()));
+    TEST_ENSURE(que.valid(que.begin()));
+    TEST_ENSURE(que.valid(que.end() - 1));
+    TEST_ENSURE(!que.valid(que.end()));
 
     que.popFront(2);
     que.pushBack(4);
     que.pushBack(5);
-    TEST_ENSURE(que.validIterator(que.begin()));
-    TEST_ENSURE(que.validIterator(que.end() - 1));
-    TEST_ENSURE(!que.validIterator(que.end()));
+    TEST_ENSURE(que.valid(que.begin()));
+    TEST_ENSURE(que.valid(que.end() - 1));
+    TEST_ENSURE(!que.valid(que.end()));
 
     return 0;
 }
 
-constexpr mini::int32 testValidRange()
+constexpr mini::int32 testValidWith()
 {
     FixedQueue<mini::int32, 4> que;
+    TEST_ENSURE(!que.validWith(que.begin(), que.end()));
+
     que.pushBack(1);
     que.pushBack(2);
     que.pushBack(3);
-    TEST_ENSURE(que.validRange(que.begin(), que.end()));
-    TEST_ENSURE(que.validRange(que.begin() + 1, que.begin() + 2));
-    TEST_ENSURE(!que.validRange(que.end(), que.end()));
+    TEST_ENSURE(que.validWith(que.begin(), que.end()));
+    TEST_ENSURE(que.validWith(que.begin() + 1, que.begin() + 2));
+    TEST_ENSURE(!que.validWith(que.end(), que.end()));
+    TEST_ENSURE(que.validWith(que.begin() + 2, que.begin() + 1));
+    TEST_ENSURE(que.validWith(que.end() - 1, que.begin()));
+    TEST_ENSURE(!que.validWith(que.end(), que.begin()));
 
     que.popFront(2);
     que.pushBack(4);
     que.pushBack(5);
-    TEST_ENSURE(que.validRange(que.begin(), que.end()));
+    TEST_ENSURE(que.validWith(que.begin(), que.end()));
+    TEST_ENSURE(que.validWith(que.end() - 1, que.begin()));
+    TEST_ENSURE(!que.validWith(que.end(), que.begin()));
+    TEST_ENSURE(!que.validWith(que.begin() - 1, que.end()));
+    TEST_ENSURE(!que.validWith(que.begin(), que.end() + 1));
+    TEST_ENSURE(!que.validWith(que.begin(), que.begin() - 1));
 
     return 0;
 }
@@ -1072,11 +1082,11 @@ constexpr mini::int32 testFullWrapped()
     TEST_ENSURE(sameAs(que, {2, 3, 4, 5}));
     TEST_ENSURE(static_cast<mini::size_t>(que.end() - que.begin()) == 4);
 
-    TEST_ENSURE(que.validIterator(que.begin()));
-    TEST_ENSURE(que.validIterator(que.end() - 1));
-    TEST_ENSURE(!que.validIterator(que.end()));
-    TEST_ENSURE(que.validRange(que.begin(), que.end()));
-    TEST_ENSURE(que.validRange(que.begin() + 2, que.end()));
+    TEST_ENSURE(que.valid(que.begin()));
+    TEST_ENSURE(que.valid(que.end() - 1));
+    TEST_ENSURE(!que.valid(que.end()));
+    TEST_ENSURE(que.validWith(que.begin(), que.end()));
+    TEST_ENSURE(que.validWith(que.begin() + 2, que.end()));
 
     FixedQueue<mini::int32, 4> copied(que);
     TEST_ENSURE(sameAs(copied, {2, 3, 4, 5}));
@@ -1089,6 +1099,27 @@ constexpr mini::int32 testFullWrapped()
     TEST_ENSURE(que.empty());
     que.pushBack(6);
     TEST_ENSURE(sameAs(que, {6}));
+
+    return 0;
+}
+
+constexpr mini::int32 testValidWithForeign()
+{
+    FixedQueue<mini::int32, 4> que;
+    FixedQueue<mini::int32, 4> other;
+    que.pushBack(1);
+    que.pushBack(2);
+    que.pushBack(3);
+    other.pushBack(1);
+    other.pushBack(2);
+    other.pushBack(3);
+
+    TEST_ENSURE(!que.valid(other.begin()));
+    TEST_ENSURE(!que.validWith(other.begin(), other.end()));
+    TEST_ENSURE(!que.validWith(que.begin(), other.end()));
+    TEST_ENSURE(!que.validWith(other.begin(), que.end()));
+    TEST_ENSURE(!que.begin().validWith(other.end()));
+    TEST_ENSURE(!other.begin().validWith(que.end()));
 
     return 0;
 }
@@ -1193,11 +1224,11 @@ mini::int32 testWrappedLifetime()
         que.pushBack(6, &counter);
 
         counter.reset();
-        mini::size_t alive = counter.alive;
+        mini::size_t alive = counter.alive();
 
         que.popFront(2);
-        TEST_ENSURE(counter.dtor == 2);
-        TEST_ENSURE(counter.alive == alive - 2);
+        TEST_ENSURE(counter.destruct() == 2);
+        TEST_ENSURE(counter.alive() == alive - 2);
         TEST_ENSURE(que.size() == 1);
 
         que.pushBack(7, &counter);
@@ -1206,11 +1237,11 @@ mini::int32 testWrappedLifetime()
         TEST_ENSURE(que.full());
 
         counter.reset();
-        alive = counter.alive;
+        alive = counter.alive();
 
         que.clear();
-        TEST_ENSURE(counter.dtor == 4);
-        TEST_ENSURE(counter.alive == alive - 4);
+        TEST_ENSURE(counter.destruct() == 4);
+        TEST_ENSURE(counter.alive() == alive - 4);
         TEST_ENSURE(que.empty());
 
         que.pushBack(10, &counter);
@@ -1226,21 +1257,21 @@ mini::int32 testLifetime()
     TestCounter counter;
     {
         FixedQueue<CopyableObject, 4> que;
-        TEST_ENSURE(counter.ctor == 0);
+        TEST_ENSURE(counter.construct() == 0);
 
         CopyableObject object(1, &counter);
         que.pushBack(object);
-        TEST_ENSURE(counter.copyCtor == 1);
+        TEST_ENSURE(counter.copyConstruct() == 1);
 
         que.pushBack(CopyableObject(2, &counter));
         que.pushBack(3, &counter);
-        TEST_ENSURE(counter.copyCtor == 1);
+        TEST_ENSURE(counter.copyConstruct() == 1);
 
         for (mini::int32 i = 0; i < 10; ++i) {
             CopyableObject popped = que.popFirst();
             que.pushBack(mini::moveCast(popped));
         }
-        TEST_ENSURE(counter.copyCtor == 1);
+        TEST_ENSURE(counter.copyConstruct() == 1);
         TEST_ENSURE(que.size() == 3);
 
         que.pushBack(4, &counter);
@@ -1259,7 +1290,7 @@ mini::int32 testLifetime()
         que.popFront();
         que.clear();
     }
-    TEST_ENSURE(counter.ctor + counter.copyCtor + counter.moveCtor == counter.dtor);
+    TEST_ENSURE(counter.construct() + counter.copyConstruct() + counter.moveConstruct() == counter.destruct());
 
     return 0;
 }
@@ -1377,7 +1408,7 @@ mini::int32 main()
 
     TEST_CONSTEXPR(testValidIndex);
     TEST_CONSTEXPR(testValidIterator);
-    TEST_CONSTEXPR(testValidRange);
+    TEST_CONSTEXPR(testValidWith);
 
     TEST_CONSTEXPR(testFirstLast);
     TEST_CONSTEXPR(testSubscript);
@@ -1429,6 +1460,7 @@ mini::int32 main()
     TEST_CONSTEXPR(testPopFirstWrap);
     TEST_CONSTEXPR(testPopFrontAcrossWrap);
     TEST_CONSTEXPR(testFullWrapped);
+    TEST_CONSTEXPR(testValidWithForeign);
     TEST_CONSTEXPR(testSingleCapacity);
     TEST_CONSTEXPR(testSizeTypeBoundary);
 

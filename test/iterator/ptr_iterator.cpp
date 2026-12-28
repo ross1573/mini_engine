@@ -47,12 +47,10 @@ template <typename T>
     PtrIterator<mini::int32*> iter;
 
     TEST_ENSURE(iter.address() == nullptr);
-    TEST_ENSURE(iter.valid());
+    TEST_ENSURE(!iter.valid());
     TEST_ENSURE(iter == PtrIterator<mini::int32*>());
-    TEST_ENSURE(iter.validWith(PtrIterator<mini::int32*>()));
+    TEST_ENSURE(!iter.validWith(PtrIterator<mini::int32*>()));
     TEST_ENSURE(iter - PtrIterator<mini::int32*>() == 0);
-    TEST_ENSURE(iter.advance(0));
-    TEST_ENSURE(iter.address() == nullptr);
     TEST_ENSURE(iter == PtrIterator<mini::int32 const*>());
 
     return 0;
@@ -69,6 +67,54 @@ template <typename T>
 
     PtrIterator<Base const*> citer(array + 1);
     TEST_ENSURE(citer->value == 2);
+
+    return 0;
+}
+
+[[no_inline]] constexpr mini::int32 testValid()
+{
+    mini::int32 array[] = {1, 2, 3};
+
+    TEST_ENSURE(PtrIterator<mini::int32*>(array).valid());
+    TEST_ENSURE(PtrIterator<mini::int32*>(array + 3).valid());
+    TEST_ENSURE(PtrIterator<mini::int32 const*>(array + 1).valid());
+    TEST_ENSURE(!PtrIterator<mini::int32*>(nullptr).valid());
+    TEST_ENSURE(!PtrIterator<mini::int32 const*>().valid());
+
+    return 0;
+}
+
+[[no_inline]] constexpr mini::int32 testValidWith()
+{
+    mini::int32 array[] = {1, 2, 3};
+    mini::int32 other[] = {1, 2, 3};
+    PtrIterator<mini::int32*> first(array);
+    PtrIterator<mini::int32*> last(array + 3);
+    PtrIterator<mini::int32*> null;
+
+    TEST_ENSURE(first.validWith(last));
+    TEST_ENSURE(first.validWith(first));
+    TEST_ENSURE(last.validWith(last));
+    TEST_ENSURE(last.validWith(first));
+    TEST_ENSURE(first.validWith(PtrIterator<mini::int32*>(other)));
+
+    TEST_ENSURE(!first.validWith(null));
+    TEST_ENSURE(!null.validWith(last));
+    TEST_ENSURE(!null.validWith(null));
+
+    PtrIterator<mini::int32 const*> cfirst(array);
+    PtrIterator<mini::int32 const*> clast(array + 3);
+    TEST_ENSURE(cfirst.validWith(clast));
+    TEST_ENSURE(clast.validWith(cfirst));
+    TEST_ENSURE(cfirst.validWith(last));
+    TEST_ENSURE(first.validWith(clast));
+    TEST_ENSURE(!cfirst.validWith(null));
+    TEST_ENSURE(!cfirst.validWith(PtrIterator<mini::int32 const*>()));
+
+    Derived derived[2] = {};
+    PtrIterator<Base*> base(derived);
+    TEST_ENSURE(base.validWith(PtrIterator<Derived*>(derived + 1)));
+    TEST_ENSURE(!base.validWith(PtrIterator<Derived*>()));
 
     return 0;
 }
@@ -183,32 +229,6 @@ template <typename T>
     return 0;
 }
 
-[[no_inline]] constexpr mini::int32 testCheckedMove()
-{
-    mini::int32 array[] = {1, 2, 3, 4, 5};
-    PtrIterator<mini::int32*> iter(array);
-
-    TEST_ENSURE(iter.increment());
-    TEST_ENSURE(iter.address() == array + 1);
-    TEST_ENSURE(iter.increment());
-    TEST_ENSURE(*iter == 3);
-
-    TEST_ENSURE(iter.decrement());
-    TEST_ENSURE(iter.address() == array + 1);
-
-    TEST_ENSURE(iter.advance(3));
-    TEST_ENSURE(iter.address() == array + 4);
-    TEST_ENSURE(iter.advance(-4));
-    TEST_ENSURE(iter.address() == array);
-    TEST_ENSURE(iter.advance(0));
-    TEST_ENSURE(iter.address() == array);
-
-    TEST_ENSURE(iter.advance(5));
-    TEST_ENSURE(iter.address() == array + 5);
-
-    return 0;
-}
-
 [[no_inline]] constexpr mini::int32 testDerivedCompare()
 {
     Derived derived[2] = {};
@@ -237,12 +257,13 @@ int main()
 
     TEST_CONSTEXPR(testDefault);
     TEST_CONSTEXPR(testArrow);
+    TEST_CONSTEXPR(testValid);
+    TEST_CONSTEXPR(testValidWith);
     TEST_CONSTEXPR(testIncrementDecrement);
     TEST_CONSTEXPR(testArithmetic);
     TEST_CONSTEXPR(testCompare);
     TEST_CONSTEXPR(testConversion);
 
-    TEST_CONSTEXPR(testCheckedMove);
     TEST_CONSTEXPR(testDerivedCompare);
 
     return 0;

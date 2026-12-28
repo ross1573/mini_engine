@@ -16,7 +16,7 @@ template <typename T>
         TEST_ENSURE(arr.last() == makeObject<T>(*(expected.end() - 1), counter));
     }
 
-    for (size_t i = 0; i < arr.size(); ++i) {
+    for (mini::size_t i = 0; i < arr.size(); ++i) {
         TEST_ENSURE(arr[i] == makeObject<T>(expected.begin()[i], counter));
         TEST_ENSURE(arr.at(i) == makeObject<T>(expected.begin()[i], counter));
     }
@@ -310,13 +310,13 @@ template <typename T>
 [[no_inline]] constexpr mini::int32 testValidIndex()
 {
     ArrayView<mini::int32> empty;
-    TEST_ENSURE(!empty.validIndex(0));
+    TEST_ENSURE(!empty.valid(0));
 
     mini::int32 array[] = {0, 1, 2, 3, 4, 5, 6, 7};
     ArrayView<mini::int32> view = array;
-    TEST_ENSURE(view.validIndex(0));
-    TEST_ENSURE(view.validIndex(7));
-    TEST_ENSURE(!view.validIndex(8));
+    TEST_ENSURE(view.valid(0));
+    TEST_ENSURE(view.valid(7));
+    TEST_ENSURE(!view.valid(8));
 
     return 0;
 }
@@ -324,25 +324,30 @@ template <typename T>
 [[no_inline]] constexpr mini::int32 testValidIterator()
 {
     ArrayView<mini::int32> empty;
-    TEST_ENSURE(!empty.validIterator(empty.begin()));
+    TEST_ENSURE(!empty.valid(empty.begin()));
 
     mini::int32 array[] = {0, 1, 2, 3, 4, 5, 6, 7};
     ArrayView<mini::int32> view = array;
-    TEST_ENSURE(view.validIterator(view.begin()));
-    TEST_ENSURE(view.validIterator(view.end() - 1));
-    TEST_ENSURE(!view.validIterator(view.end()));
+    TEST_ENSURE(view.valid(view.begin()));
+    TEST_ENSURE(view.valid(view.end() - 1));
+    TEST_ENSURE(!view.valid(view.end()));
+    TEST_ENSURE(!view.valid(ArrayView<mini::int32>::ConstIterator()));
 
     return 0;
 }
 
-[[no_inline]] constexpr mini::int32 testValidRange()
+[[no_inline]] constexpr mini::int32 testValidWith()
 {
     mini::int32 array[] = {0, 1, 2, 3, 4, 5, 6, 7};
     ArrayView<mini::int32> view = array;
 
-    TEST_ENSURE(view.validRange(view.begin(), view.end()));
-    TEST_ENSURE(view.validRange(view.begin() + 2, view.begin() + 4));
-    TEST_ENSURE(view.validRange(view.begin() + 2, view.begin() + 2));
+    TEST_ENSURE(view.validWith(view.begin(), view.end()));
+    TEST_ENSURE(view.validWith(view.begin() + 2, view.begin() + 4));
+    TEST_ENSURE(view.validWith(view.begin() + 2, view.begin() + 2));
+    TEST_ENSURE(view.validWith(view.begin() + 4, view.begin() + 2));
+    TEST_ENSURE(!view.validWith(view.end(), view.end()));
+    TEST_ENSURE(!view.validWith(view.begin(), ArrayView<mini::int32>::ConstIterator()));
+    TEST_ENSURE(!view.validWith(ArrayView<mini::int32>::ConstIterator(), view.end()));
 
     return 0;
 }
@@ -579,35 +584,37 @@ template <typename T>
     ArrayView<mini::int32> view = array;
     ArrayView<mini::int32> sub = view.subView(2, 4);
 
-    TEST_ENSURE(!sub.validIterator(view.begin() + 1));
-    TEST_ENSURE(sub.validIterator(view.begin() + 2));
-    TEST_ENSURE(sub.validIterator(view.begin() + 5));
-    TEST_ENSURE(!sub.validIterator(view.begin() + 6));
+    TEST_ENSURE(!sub.valid(view.begin() + 1));
+    TEST_ENSURE(sub.valid(view.begin() + 2));
+    TEST_ENSURE(sub.valid(view.begin() + 5));
+    TEST_ENSURE(!sub.valid(view.begin() + 6));
 
     return 0;
 }
 
-[[no_inline]] constexpr mini::int32 testValidRangeOutside()
+[[no_inline]] constexpr mini::int32 testValidWithOutside()
 {
     mini::int32 array[] = {0, 1, 2, 3, 4, 5, 6, 7};
     ArrayView<mini::int32> view = array;
     ArrayView<mini::int32> sub = view.subView(2, 4);
 
-    TEST_ENSURE(sub.validRange(view.begin() + 2, view.begin() + 6));
-    TEST_ENSURE(sub.validRange(view.begin() + 3, view.begin() + 5));
-    TEST_ENSURE(!sub.validRange(view.begin(), view.begin() + 4));
-    TEST_ENSURE(!sub.validRange(view.begin() + 3, view.begin() + 7));
-    TEST_ENSURE(!sub.validRange(view.begin() + 6, view.end()));
+    TEST_ENSURE(sub.validWith(view.begin() + 2, view.begin() + 6));
+    TEST_ENSURE(sub.validWith(view.begin() + 3, view.begin() + 5));
+    TEST_ENSURE(!sub.validWith(view.begin(), view.begin() + 4));
+    TEST_ENSURE(!sub.validWith(view.begin() + 3, view.begin() + 7));
+    TEST_ENSURE(!sub.validWith(view.begin() + 6, view.end()));
 
     return 0;
 }
 
-[[no_inline]] constexpr mini::int32 testValidRangeReversed()
+[[no_inline]] constexpr mini::int32 testValidWithReversed()
 {
     mini::int32 array[] = {0, 1, 2, 3, 4, 5, 6, 7};
     ArrayView<mini::int32> view = array;
 
-    TEST_ENSURE(!view.validRange(view.begin() + 5, view.begin() + 2));
+    TEST_ENSURE(view.validWith(view.begin() + 5, view.begin() + 2));
+    TEST_ENSURE(view.validWith(view.end() - 1, view.begin()));
+    TEST_ENSURE(!view.validWith(view.end(), view.begin()));
 
     return 0;
 }
@@ -820,7 +827,7 @@ mini::int32 main()
     TEST_CONSTEXPR(testRangeFor);
     TEST_CONSTEXPR(testValidIndex);
     TEST_CONSTEXPR(testValidIterator);
-    TEST_CONSTEXPR(testValidRange);
+    TEST_CONSTEXPR(testValidWith);
 
     TEST_CONSTEXPR(testEqual);
     TEST_CONSTEXPR(testNotEqual);
@@ -840,8 +847,8 @@ mini::int32 main()
     TEST_CONSTEXPR(testPopZero);
 
     TEST_CONSTEXPR(testValidIteratorOutside);
-    TEST_CONSTEXPR(testValidRangeOutside);
-    TEST_CONSTEXPR(testValidRangeReversed);
+    TEST_CONSTEXPR(testValidWithOutside);
+    TEST_CONSTEXPR(testValidWithReversed);
 
     TEST_CONSTEXPR(testPointerCtorEmpty);
     TEST_CONSTEXPR(testConstArrayCtor);
