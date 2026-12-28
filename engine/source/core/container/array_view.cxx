@@ -57,15 +57,15 @@ public:
 
     [[nodiscard]] constexpr size_t size() const noexcept;
     [[nodiscard]] constexpr bool empty() const noexcept;
-    [[nodiscard]] constexpr bool validIndex(size_t index) const noexcept;
-    [[nodiscard]] constexpr bool validIterator(ConstIterator iter) const noexcept;
-    [[nodiscard]] constexpr bool validRange(ConstIterator rangeBegin, ConstIterator rangeEnd) const noexcept;
+    [[nodiscard]] constexpr bool valid(size_t index) const noexcept;
+    [[nodiscard]] constexpr bool valid(ConstIterator iter) const noexcept;
+    [[nodiscard]] constexpr bool validWith(ConstIterator rangeBegin, ConstIterator rangeEnd) const noexcept;
 
     [[nodiscard]] constexpr ConstReference operator[](size_t index) const;
 
     template <typename U>
     constexpr operator ArrayView<U>() const noexcept
-        requires ConvertibleToT<T const*, U const*>;
+        requires(ConvertibleToT<T const*, U const*>);
 
     constexpr ArrayView& operator=(ArrayView const& other) noexcept = default;
     constexpr ArrayView& operator=(InitializerList<Value> initList) noexcept;
@@ -234,24 +234,24 @@ constexpr bool ArrayView<T>::empty() const noexcept
 }
 
 template <typename T>
-constexpr bool ArrayView<T>::validIndex(size_t index) const noexcept
+constexpr bool ArrayView<T>::valid(size_t index) const noexcept
 {
     return index < m_size;
 }
 
 template <typename T>
-constexpr bool ArrayView<T>::validIterator(ConstIterator iter) const noexcept
+constexpr bool ArrayView<T>::valid(ConstIterator iter) const noexcept
 {
     size_t index = static_cast<size_t>(iter.address() - m_data);
     return index < m_size;
 }
 
 template <typename T>
-constexpr bool ArrayView<T>::validRange(ConstIterator rangeBegin, ConstIterator rangeEnd) const noexcept
+constexpr bool ArrayView<T>::validWith(ConstIterator rangeBegin, ConstIterator rangeEnd) const noexcept
 {
     size_t beginIdx = static_cast<size_t>(rangeBegin.address() - m_data);
     size_t endIdx = static_cast<size_t>(rangeEnd.address() - m_data);
-    return (beginIdx < m_size) && (endIdx <= m_size) && (beginIdx <= endIdx);
+    return (beginIdx < m_size) && (endIdx <= m_size);
 }
 
 template <typename T>
@@ -264,7 +264,7 @@ constexpr ArrayView<T>::ConstReference ArrayView<T>::operator[](size_t index) co
 template <typename T>
 template <typename U>
 constexpr ArrayView<T>::operator ArrayView<U>() const noexcept
-    requires ConvertibleToT<T const*, U const*>
+    requires(ConvertibleToT<T const*, U const*>)
 {
     return ArrayView<U>(m_data, m_size);
 }
@@ -289,20 +289,20 @@ constexpr ArrayView<T>& ArrayView<T>::operator=(Value (&array)[SizeN]) noexcept
 template <typename T>
 constexpr void ArrayView<T>::assertValidIndex([[maybe_unused]] size_t index) const noexcept
 {
-    ASSERT(validIndex(index), "invalid index {}. view's length is {}", index, m_size);
+    ASSERT(valid(index), "invalid index {}. view's length is {}", index, m_size);
 }
 
 template <typename T>
 constexpr void ArrayView<T>::assertValidIterator([[maybe_unused]] ConstIterator iter) const noexcept
 {
-    ASSERT(validIterator(iter), "invalid iterator at index {}. view's length is {}", iter.address() - m_data, m_size);
+    ASSERT(valid(iter), "invalid iterator at index {}. view's length is {}", iter.address() - m_data, m_size);
 }
 
 template <typename T>
 constexpr void ArrayView<T>::assertValidRange([[maybe_unused]] ConstIterator rangeBegin,
                                               [[maybe_unused]] ConstIterator rangeEnd) const noexcept
 {
-    ASSERT(validRange(rangeBegin, rangeEnd),
+    ASSERT(validWith(rangeBegin, rangeEnd) && rangeBegin < rangeEnd,
            "invalid range from {} to {}. view's length is {}",
            rangeBegin.address() - m_data,
            rangeEnd.address() - m_data,
@@ -311,7 +311,7 @@ constexpr void ArrayView<T>::assertValidRange([[maybe_unused]] ConstIterator ran
 
 export template <typename T, typename U>
 constexpr bool operator==(ArrayView<T> lhs, ArrayView<U> rhs) noexcept
-    requires EqualityComparableWithT<T, U>
+    requires(EqualityComparableWithT<T, U>)
 {
     if (lhs.size() != rhs.size()) {
         return false;

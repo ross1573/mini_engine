@@ -28,7 +28,8 @@ concept ForwardIteratorT =                         //
     requires(T iter, T const citer, T const other) //
 {
     { citer.valid() } -> BooleanTestableT;
-    { citer.ownerEquals(other) } -> BooleanTestableT;
+    { citer.validWith(iter) } -> BooleanTestableT;
+    { citer.validWith(other) } -> BooleanTestableT;
 
     { citer.address() } -> SameAsT<typename T::Pointer>;
     { citer.operator->() } -> SameAsT<typename T::Pointer>;
@@ -53,8 +54,6 @@ concept RandomAccessIteratorT =                                     //
     ComparableT<T> &&                                               //
     requires(T iter, T const citer, T const other, offset_t offset) //
 {
-    { validRange(citer, other) } -> BooleanTestableT;
-
     { iter += offset } -> SameAsT<T &>;
     { iter -= offset } -> SameAsT<T &>;
     { citer + offset } -> SameAsT<T>;
@@ -135,6 +134,34 @@ constexpr T::ConstIterator cend(T const &iter)
     requires(ForwardIteratorT<typename T::ConstIterator>)
 {
     return iter.end();
+}
+
+export template <RandomAccessIteratorT T>
+constexpr bool validForward(T begin, T end) noexcept
+{
+    if (begin == end) {
+        return true;
+    }
+
+    if (!begin.validWith(end)) {
+        return false;
+    }
+
+    return begin < end;
+}
+
+export template <RandomAccessIteratorT T>
+constexpr bool validBackward(T begin, T end) noexcept
+{
+    if (begin == end) {
+        return true;
+    }
+
+    if (!begin.validWith(end)) {
+        return false;
+    }
+
+    return begin > end;
 }
 
 } // namespace mini

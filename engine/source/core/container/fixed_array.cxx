@@ -44,37 +44,37 @@ public:
     constexpr FixedArray() noexcept;
     constexpr ~FixedArray();
     constexpr FixedArray(FixedArray const& other)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
     constexpr FixedArray(FixedArray&& other) noexcept;
     constexpr FixedArray(ArrayView<T> view)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
     constexpr FixedArray(ArrayView<T> view, size_t count)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
     template <ForwardIteratableByT<T> Iter>
     constexpr FixedArray(Iter rangeBegin, Iter rangeEnd);
 
     template <typename... Args>
     constexpr void pushBack(Args&&... args)
-        requires ConstructibleFromT<T, Args...>;
+        requires(ConstructibleFromT<T, Args...>);
     template <typename... Args>
     constexpr void insert(size_t index, Args&&... args)
-        requires ConstructibleFromT<T, Args...>;
+        requires(ConstructibleFromT<T, Args...>);
     template <typename... Args>
     constexpr void insert(ConstIterator iter, Args&&... args)
-        requires ConstructibleFromT<T, Args...>;
+        requires(ConstructibleFromT<T, Args...>);
 
     template <ArrayLikeT<T> U>
     constexpr void assign(U const& arr)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
     template <ArrayLikeT<T> U>
     constexpr void append(U const& arr)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
     template <ArrayLikeT<T> U>
     constexpr void insertRange(size_t index, U const& arr)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
     template <ArrayLikeT<T> U>
     constexpr void insertRange(ConstIterator iter, U const& arr)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
 
     template <ForwardIteratableByT<T> Iter>
     constexpr void assign(Iter rangeBegin, Iter rangeEnd);
@@ -93,7 +93,7 @@ public:
 
     template <typename... Args>
     constexpr void resize(size_t count, Args&&... args)
-        requires ConstructibleFromT<T, Args...>;
+        requires(ConstructibleFromT<T, Args...>);
     constexpr void clear();
 
     [[nodiscard]] constexpr Pointer data() noexcept;
@@ -113,22 +113,22 @@ public:
     [[nodiscard]] constexpr size_t size() const noexcept;
     [[nodiscard]] constexpr bool empty() const noexcept;
     [[nodiscard]] constexpr bool full() const noexcept;
-    [[nodiscard]] constexpr bool validIndex(size_t index) const noexcept;
-    [[nodiscard]] constexpr bool validIterator(ConstIterator iter) const noexcept;
-    [[nodiscard]] constexpr bool validRange(ConstIterator rangeBegin, ConstIterator rangeEnd) const noexcept;
+    [[nodiscard]] constexpr bool valid(size_t index) const noexcept;
+    [[nodiscard]] constexpr bool valid(ConstIterator iter) const noexcept;
+    [[nodiscard]] constexpr bool validWith(ConstIterator rangeBegin, ConstIterator rangeEnd) const noexcept;
 
     [[nodiscard]] constexpr Reference operator[](size_t index);
     [[nodiscard]] constexpr ConstReference operator[](size_t index) const;
 
     constexpr FixedArray& operator=(ArrayView<T> view)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
     constexpr FixedArray& operator=(FixedArray const& other)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
     constexpr FixedArray& operator=(FixedArray&& other) noexcept;
 
     template <MovableT U>
     constexpr operator ArrayView<U>() const noexcept
-        requires ConvertibleToT<T const*, U const*>;
+        requires(ConvertibleToT<T const*, U const*>);
 
 private:
     template <typename U>
@@ -159,7 +159,7 @@ constexpr FixedArray<T, CapacityN>::~FixedArray()
 
 template <MovableT T, size_t CapacityN>
 constexpr FixedArray<T, CapacityN>::FixedArray(FixedArray const& other)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
 {
     memory::constructRange(m_buffer.data(), other.begin(), other.end());
     m_size = other.m_size;
@@ -179,7 +179,7 @@ constexpr FixedArray<T, CapacityN>::FixedArray(FixedArray&& other) noexcept
 
 template <MovableT T, size_t CapacityN>
 constexpr FixedArray<T, CapacityN>::FixedArray(ArrayView<T> view)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
 {
     ConstPointer ptr = view.data();
     size_t count = view.size();
@@ -191,7 +191,7 @@ constexpr FixedArray<T, CapacityN>::FixedArray(ArrayView<T> view)
 
 template <MovableT T, size_t CapacityN>
 constexpr FixedArray<T, CapacityN>::FixedArray(ArrayView<T> view, size_t count)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
 {
     ArrayView<T> subview = view.subFront(count);
     ConstPointer ptr = subview.data();
@@ -213,7 +213,7 @@ constexpr FixedArray<T, CapacityN>::FixedArray(Iter rangeBegin, Iter rangeEnd)
 template <MovableT T, size_t CapacityN>
 template <typename... Args>
 constexpr void FixedArray<T, CapacityN>::pushBack(Args&&... args)
-    requires ConstructibleFromT<T, Args...>
+    requires(ConstructibleFromT<T, Args...>)
 {
     assertValidCapacity(m_size + 1);
     memory::constructAt(m_buffer.data() + m_size, forwardCast<Args>(args)...);
@@ -223,7 +223,7 @@ constexpr void FixedArray<T, CapacityN>::pushBack(Args&&... args)
 template <MovableT T, size_t CapacityN>
 template <typename... Args>
 constexpr void FixedArray<T, CapacityN>::insert(size_t index, Args&&... args)
-    requires ConstructibleFromT<T, Args...>
+    requires(ConstructibleFromT<T, Args...>)
 {
     insert(begin() + static_cast<offset_t>(index), forwardCast<Args>(args)...);
 }
@@ -231,7 +231,7 @@ constexpr void FixedArray<T, CapacityN>::insert(size_t index, Args&&... args)
 template <MovableT T, size_t CapacityN>
 template <typename... Args>
 constexpr void FixedArray<T, CapacityN>::insert(ConstIterator iter, Args&&... args)
-    requires ConstructibleFromT<T, Args...>
+    requires(ConstructibleFromT<T, Args...>)
 {
     offset_t locDiff = iter - begin();
     if (locDiff == static_cast<offset_t>(m_size)) {
@@ -258,7 +258,7 @@ constexpr void FixedArray<T, CapacityN>::insert(ConstIterator iter, Args&&... ar
 template <MovableT T, size_t CapacityN>
 template <ArrayLikeT<T> U>
 constexpr void FixedArray<T, CapacityN>::assign(U const& arr)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
 {
     ArrayView<T> view = arr;
     ConstPointer ptr = view.data();
@@ -274,7 +274,7 @@ constexpr void FixedArray<T, CapacityN>::assign(U const& arr)
 template <MovableT T, size_t CapacityN>
 template <ArrayLikeT<T> U>
 constexpr void FixedArray<T, CapacityN>::append(U const& arr)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
 {
     ArrayView<T> view = arr;
     ConstPointer ptr = view.data();
@@ -285,7 +285,7 @@ constexpr void FixedArray<T, CapacityN>::append(U const& arr)
 template <MovableT T, size_t CapacityN>
 template <ArrayLikeT<T> U>
 constexpr void FixedArray<T, CapacityN>::insertRange(size_t index, U const& arr)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
 {
     if (index == m_size) {
         append(arr);
@@ -302,7 +302,7 @@ constexpr void FixedArray<T, CapacityN>::insertRange(size_t index, U const& arr)
 template <MovableT T, size_t CapacityN>
 template <ArrayLikeT<T> U>
 constexpr void FixedArray<T, CapacityN>::insertRange(ConstIterator iter, U const& arr)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
 {
     size_t index = static_cast<size_t>(iter - begin());
     if (index == m_size) {
@@ -454,7 +454,7 @@ constexpr void FixedArray<T, CapacityN>::removeRange(ConstIterator rangeBegin, C
 template <MovableT T, size_t CapacityN>
 template <typename... Args>
 constexpr void FixedArray<T, CapacityN>::resize(size_t count, Args&&... args)
-    requires ConstructibleFromT<T, Args...>
+    requires(ConstructibleFromT<T, Args...>)
 {
     if (m_size == count) [[unlikely]] {
         return;
@@ -587,25 +587,25 @@ constexpr bool FixedArray<T, CapacityN>::full() const noexcept
 }
 
 template <MovableT T, size_t CapacityN>
-constexpr bool FixedArray<T, CapacityN>::validIndex(size_t index) const noexcept
+constexpr bool FixedArray<T, CapacityN>::valid(size_t index) const noexcept
 {
     return index < m_size;
 }
 
 template <MovableT T, size_t CapacityN>
-constexpr bool FixedArray<T, CapacityN>::validIterator(ConstIterator iter) const noexcept
+constexpr bool FixedArray<T, CapacityN>::valid(ConstIterator iter) const noexcept
 {
     size_t index = static_cast<size_t>(iter.m_ptr - m_buffer.data());
     return index < m_size;
 }
 
 template <MovableT T, size_t CapacityN>
-constexpr bool FixedArray<T, CapacityN>::validRange(ConstIterator rangeBegin, ConstIterator rangeEnd) const noexcept
+constexpr bool FixedArray<T, CapacityN>::validWith(ConstIterator rangeBegin, ConstIterator rangeEnd) const noexcept
 {
     ConstPointer buffer = m_buffer.data();
     size_t beginIdx = static_cast<size_t>(rangeBegin.m_ptr - buffer);
     size_t endIdx = static_cast<size_t>(rangeEnd.m_ptr - buffer);
-    return (beginIdx < m_size) && (endIdx <= m_size) && (beginIdx <= endIdx);
+    return (beginIdx < m_size) && (endIdx <= m_size);
 }
 
 template <MovableT T, size_t CapacityN>
@@ -624,7 +624,7 @@ constexpr T const& FixedArray<T, CapacityN>::operator[](size_t index) const
 
 template <MovableT T, size_t CapacityN>
 constexpr FixedArray<T, CapacityN>& FixedArray<T, CapacityN>::operator=(FixedArray const& other)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
 {
     if (m_buffer == other.m_buffer) [[unlikely]] {
         return *this;
@@ -648,7 +648,7 @@ constexpr FixedArray<T, CapacityN>& FixedArray<T, CapacityN>::operator=(FixedArr
 
 template <MovableT T, size_t CapacityN>
 constexpr FixedArray<T, CapacityN>& FixedArray<T, CapacityN>::operator=(ArrayView<T> view)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
 {
     assign(view);
     return *this;
@@ -657,7 +657,7 @@ constexpr FixedArray<T, CapacityN>& FixedArray<T, CapacityN>::operator=(ArrayVie
 template <MovableT T, size_t CapacityN>
 template <MovableT U>
 constexpr FixedArray<T, CapacityN>::operator ArrayView<U>() const noexcept
-    requires ConvertibleToT<T const*, U const*>
+    requires(ConvertibleToT<T const*, U const*>)
 {
     return ArrayView<U>(m_buffer, m_size);
 }
@@ -747,7 +747,7 @@ constexpr void FixedArray<T, CapacityN>::assertValidRange([[maybe_unused]] Const
 
 export template <MovableT T, size_t CapT, MovableT U, size_t CapU>
 constexpr bool operator==(FixedArray<T, CapT> const& lhs, FixedArray<U, CapU> const& rhs) noexcept
-    requires EqualityComparableWithT<T, U>
+    requires(EqualityComparableWithT<T, U>)
 {
     if (lhs.size() != rhs.size()) {
         return false;

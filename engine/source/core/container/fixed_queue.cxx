@@ -45,23 +45,23 @@ public:
     constexpr FixedQueue() noexcept;
     constexpr ~FixedQueue();
     constexpr FixedQueue(FixedQueue const& other)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
     constexpr FixedQueue(FixedQueue&& other) noexcept;
     constexpr FixedQueue(ArrayView<T> arr)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
     template <ForwardIteratableByT<T> Iter>
     explicit constexpr FixedQueue(Iter rangeBegin, Iter rangeEnd);
 
     template <typename... Args>
     constexpr void pushBack(Args&&... args)
-        requires ConstructibleFromT<T, Args...>;
+        requires(ConstructibleFromT<T, Args...>);
 
     template <ArrayLikeT<T> U>
     constexpr void assign(U const& arr)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
     template <ArrayLikeT<T> U>
     constexpr void append(U const& arr)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
 
     template <ForwardIteratableByT<T> Iter>
     constexpr void assign(Iter rangeBegin, Iter rangeEnd);
@@ -90,17 +90,17 @@ public:
     [[nodiscard]] constexpr size_t size() const noexcept;
     [[nodiscard]] constexpr bool empty() const noexcept;
     [[nodiscard]] constexpr bool full() const noexcept;
-    [[nodiscard]] constexpr bool validIndex(size_t index) const noexcept;
-    [[nodiscard]] constexpr bool validIterator(ConstIterator iter) const noexcept;
-    [[nodiscard]] constexpr bool validRange(ConstIterator rangeBegin, ConstIterator rangeEnd) const noexcept;
+    [[nodiscard]] constexpr bool valid(size_t index) const noexcept;
+    [[nodiscard]] constexpr bool valid(ConstIterator iter) const noexcept;
+    [[nodiscard]] constexpr bool validWith(ConstIterator rangeBegin, ConstIterator rangeEnd) const noexcept;
 
     [[nodiscard]] constexpr Reference operator[](size_t index);
     [[nodiscard]] constexpr ConstReference operator[](size_t index) const;
 
     constexpr FixedQueue& operator=(ArrayView<T> arr)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
     constexpr FixedQueue& operator=(FixedQueue const& other)
-        requires CopyableT<T>;
+        requires(CopyableT<T>);
     constexpr FixedQueue& operator=(FixedQueue&& other) noexcept;
 
 private:
@@ -132,7 +132,7 @@ constexpr FixedQueue<T, N>::~FixedQueue()
 
 template <MovableT T, size_t N>
 constexpr FixedQueue<T, N>::FixedQueue(FixedQueue const& other)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
     : m_buffer()
 {
     memory::constructRange(m_buffer.data(), other.begin(), other.end());
@@ -160,7 +160,7 @@ constexpr FixedQueue<T, N>::FixedQueue(FixedQueue&& other) noexcept
 
 template <MovableT T, size_t N>
 constexpr FixedQueue<T, N>::FixedQueue(ArrayView<T> arr)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
     : m_buffer()
 {
     ArrayView<T> view = arr;
@@ -188,7 +188,7 @@ constexpr FixedQueue<T, N>::FixedQueue(Iter rangeBegin, Iter rangeEnd)
 template <MovableT T, size_t N>
 template <typename... Args>
 constexpr void FixedQueue<T, N>::pushBack(Args&&... args)
-    requires ConstructibleFromT<T, Args...>
+    requires(ConstructibleFromT<T, Args...>)
 {
     assertValidCapacity(m_size + 1);
     memory::constructAt(m_buffer.data() + m_end, forwardCast<Args>(args)...);
@@ -199,7 +199,7 @@ constexpr void FixedQueue<T, N>::pushBack(Args&&... args)
 template <MovableT T, size_t N>
 template <ArrayLikeT<T> U>
 constexpr void FixedQueue<T, N>::assign(U const& arr)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
 {
     ArrayView<T> view = arr;
     ConstPointer ptr = view.data();
@@ -215,7 +215,7 @@ constexpr void FixedQueue<T, N>::assign(U const& arr)
 template <MovableT T, size_t N>
 template <ArrayLikeT<T> U>
 constexpr void FixedQueue<T, N>::append(U const& arr)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
 {
     ArrayView<T> view = arr;
     ConstPointer ptr = view.data();
@@ -445,13 +445,13 @@ constexpr bool FixedQueue<T, N>::full() const noexcept
 }
 
 template <MovableT T, size_t N>
-constexpr bool FixedQueue<T, N>::validIndex(size_t index) const noexcept
+constexpr bool FixedQueue<T, N>::valid(size_t index) const noexcept
 {
     return index < m_size;
 }
 
 template <MovableT T, size_t N>
-constexpr bool FixedQueue<T, N>::validIterator(ConstIterator iter) const noexcept
+constexpr bool FixedQueue<T, N>::valid(ConstIterator iter) const noexcept
 {
     size_t beginidx = static_cast<size_t>(m_begin);
     size_t endidx = m_begin < m_end ? static_cast<size_t>(m_end) : static_cast<size_t>(m_end) + m_buffer.capacity();
@@ -459,12 +459,11 @@ constexpr bool FixedQueue<T, N>::validIterator(ConstIterator iter) const noexcep
 }
 
 template <MovableT T, size_t N>
-constexpr bool FixedQueue<T, N>::validRange(ConstIterator rangeBegin, ConstIterator rangeEnd) const noexcept
+constexpr bool FixedQueue<T, N>::validWith(ConstIterator rangeBegin, ConstIterator rangeEnd) const noexcept
 {
     size_t bufferBegin = static_cast<size_t>(m_begin);
     size_t bufferEnd = m_begin < m_end ? static_cast<size_t>(m_end) : static_cast<size_t>(m_end) + m_buffer.capacity();
-    return (rangeBegin.m_offset >= bufferBegin) && (rangeEnd.m_offset <= bufferEnd) &&
-           (rangeBegin.m_offset <= rangeEnd.m_offset);
+    return (rangeBegin.m_offset >= bufferBegin) && (rangeEnd.m_offset <= bufferEnd);
 }
 
 template <MovableT T, size_t N>
@@ -481,7 +480,7 @@ constexpr T const& FixedQueue<T, N>::operator[](size_t index) const
 
 template <MovableT T, size_t N>
 constexpr FixedQueue<T, N>& FixedQueue<T, N>::operator=(FixedQueue const& other)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
 {
     if (m_buffer == other.m_buffer) [[unlikely]] {
         return *this;
@@ -505,7 +504,7 @@ constexpr FixedQueue<T, N>& FixedQueue<T, N>::operator=(FixedQueue&& other) noex
 
 template <MovableT T, size_t N>
 constexpr FixedQueue<T, N>& FixedQueue<T, N>::operator=(ArrayView<T> arr)
-    requires CopyableT<T>
+    requires(CopyableT<T>)
 {
     assign(arr);
     return *this;
@@ -583,19 +582,22 @@ constexpr void FixedQueue<T, N>::assertValidOffset([[maybe_unused]] size_t offse
 template <MovableT T, size_t N>
 constexpr void FixedQueue<T, N>::assertValidIterator([[maybe_unused]] ConstIterator iter) const noexcept
 {
-    ASSERT(validIterator(iter), "invalid iterator at offset {}", iter.m_offset);
+    ASSERT(valid(iter), "invalid iterator at offset {}", iter.m_offset);
 }
 
 template <MovableT T, size_t N>
 constexpr void FixedQueue<T, N>::assertValidRange([[maybe_unused]] ConstIterator rangeBegin,
                                                   [[maybe_unused]] ConstIterator rangeEnd) const noexcept
 {
-    ASSERT(validRange(rangeBegin, rangeEnd), "invalid range from {} to {}", rangeBegin.m_offset, rangeEnd.m_offset);
+    ASSERT(validWith(rangeBegin, rangeEnd) && rangeBegin < rangeEnd,
+           "invalid range from {} to {}",
+           rangeBegin.m_offset,
+           rangeEnd.m_offset);
 }
 
 export template <MovableT T, size_t CapT, MovableT U, size_t CapU>
 constexpr bool operator==(FixedQueue<T, CapT> const& lhs, FixedQueue<U, CapU> const& rhs) noexcept
-    requires EqualityComparableWithT<T, U>
+    requires(EqualityComparableWithT<T, U>)
 {
     if (lhs.size() != rhs.size()) {
         return false;

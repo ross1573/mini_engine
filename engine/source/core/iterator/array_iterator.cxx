@@ -31,17 +31,15 @@ public:
     constexpr ArrayIterator() noexcept;
 
     template <typename U, typename ArrayU>
-    constexpr ArrayIterator(ArrayIterator<U, ArrayU> const& other) noexcept
+    constexpr ArrayIterator(ArrayIterator<U, ArrayU> other) noexcept
         requires(ArrayIteratorConvertibleT<T, ArrayT, U, ArrayU>);
 
     constexpr void reset() noexcept;
 
     [[nodiscard]] constexpr Pointer address() const noexcept;
     [[nodiscard]] constexpr bool valid() const noexcept;
-
     template <typename U, typename ArrayU>
-    [[nodiscard]] constexpr bool ownerEquals(ArrayIterator<U, ArrayU> const& other) const noexcept
-        requires(ArrayIteratorConvertibleT<T, ArrayT, U, ArrayU>);
+    [[nodiscard]] constexpr bool validWith(ArrayIterator<U, ArrayU> other) const noexcept;
 
     [[nodiscard]] constexpr Pointer operator->() const noexcept;
     [[nodiscard]] constexpr Reference operator*() const noexcept;
@@ -57,19 +55,16 @@ public:
     constexpr ArrayIterator operator-(offset_t offset) const noexcept;
 
     template <typename U, typename ArrayU>
-    constexpr ArrayIterator& operator=(ArrayIterator<U, ArrayU> const& other) noexcept
+    constexpr ArrayIterator& operator=(ArrayIterator<U, ArrayU> other) noexcept
         requires(ArrayIteratorConvertibleT<T, ArrayT, U, ArrayU>);
 
 protected:
     constexpr ArrayIterator(Pointer ptr, ArrayT* base) noexcept;
 
+private:
     template <typename U, typename ArrayU>
     friend class ArrayIterator;
     friend ArrayT;
-
-    template <typename LhsT, typename LhsArrayT, typename RhsT, typename RhsArrayT>
-    friend constexpr bool validRange(ArrayIterator<LhsT, LhsArrayT> const& lhs,
-                                     ArrayIterator<RhsT, RhsArrayT> const& rhs) noexcept;
 };
 
 template <typename T, typename ArrayT>
@@ -88,7 +83,7 @@ constexpr ArrayIterator<T, ArrayT>::ArrayIterator(Pointer ptr, ArrayT* base) noe
 
 template <typename T, typename ArrayT>
 template <typename U, typename ArrayU>
-constexpr ArrayIterator<T, ArrayT>::ArrayIterator(ArrayIterator<U, ArrayU> const& other) noexcept
+constexpr ArrayIterator<T, ArrayT>::ArrayIterator(ArrayIterator<U, ArrayU> other) noexcept
     requires(ArrayIteratorConvertibleT<T, ArrayT, U, ArrayU>)
     : m_ptr(static_cast<T*>(other.m_ptr))
     , m_array(other.m_array)
@@ -97,7 +92,7 @@ constexpr ArrayIterator<T, ArrayT>::ArrayIterator(ArrayIterator<U, ArrayU> const
 
 template <typename T, typename ArrayT>
 template <typename U, typename ArrayU>
-constexpr ArrayIterator<T, ArrayT>& ArrayIterator<T, ArrayT>::operator=(ArrayIterator<U, ArrayU> const& other) noexcept
+constexpr ArrayIterator<T, ArrayT>& ArrayIterator<T, ArrayT>::operator=(ArrayIterator<U, ArrayU> other) noexcept
     requires(ArrayIteratorConvertibleT<T, ArrayT, U, ArrayU>)
 {
     m_ptr = static_cast<T*>(other.m_ptr);
@@ -124,15 +119,14 @@ constexpr ArrayIterator<T, ArrayT>::Pointer ArrayIterator<T, ArrayT>::address() 
 template <typename T, typename ArrayT>
 constexpr bool ArrayIterator<T, ArrayT>::valid() const noexcept
 {
-    return m_array != nullptr && m_array->validIterator(*this);
+    return m_array != nullptr && m_array->valid(*this);
 }
 
 template <typename T, typename ArrayT>
 template <typename U, typename ArrayU>
-constexpr bool ArrayIterator<T, ArrayT>::ownerEquals(ArrayIterator<U, ArrayU> const& other) const noexcept
-    requires(ArrayIteratorConvertibleT<T, ArrayT, U, ArrayU>)
+constexpr bool ArrayIterator<T, ArrayT>::validWith(ArrayIterator<U, ArrayU> other) const noexcept
 {
-    return m_array != nullptr && m_array == other.m_array;
+    return m_array != nullptr && m_array->validWith(*this, other);
 }
 
 template <typename T, typename ArrayT>
@@ -244,13 +238,6 @@ constexpr auto operator<=>(ArrayIterator<T, ArrayT> const lhs, ArrayIterator<U, 
 {
     ASSERT(lhs.ownerEquals(rhs), "cannot compare across different container");
     return lhs.address() <=> rhs.address();
-}
-
-template <typename LhsT, typename LhsArrayT, typename RhsT, typename RhsArrayT>
-[[nodiscard]] constexpr bool validRange(ArrayIterator<LhsT, LhsArrayT> const& lhs,
-                                        ArrayIterator<RhsT, RhsArrayT> const& rhs) noexcept
-{
-    return lhs.ownerEquals(rhs) && lhs.m_array->validRange(lhs, rhs);
 }
 
 } // namespace mini
