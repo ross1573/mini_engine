@@ -30,13 +30,13 @@ public:
 
     template <PointerT U>
     constexpr PtrIterator(PtrIterator<U> other) noexcept
-        requires(ConvertibleToT<U*, T*>);
+        requires(ConvertibleToT<U, T>);
 
     [[nodiscard]] constexpr Pointer address() const noexcept;
     [[nodiscard]] constexpr bool valid() const noexcept;
     template <PointerT U>
     [[nodiscard]] constexpr bool validWith(PtrIterator<U> other) const noexcept
-        requires(ConvertibleToT<U*, T*>);
+        requires(ConvertibleToT<U, T>);
 
     [[nodiscard]] constexpr Pointer operator->() const noexcept;
     [[nodiscard]] constexpr Reference operator*() const noexcept;
@@ -53,7 +53,7 @@ public:
 
     template <PointerT U>
     constexpr PtrIterator& operator=(PtrIterator<U> other) noexcept
-        requires(ConvertibleToT<U*, T*>);
+        requires(ConvertibleToT<U, T>);
 };
 
 template <PointerT T>
@@ -71,7 +71,7 @@ constexpr PtrIterator<T>::PtrIterator(Pointer ptr) noexcept
 template <PointerT T>
 template <PointerT U>
 constexpr PtrIterator<T>::PtrIterator(PtrIterator<U> other) noexcept
-    requires(ConvertibleToT<U*, T*>)
+    requires(ConvertibleToT<U, T>)
     : m_ptr(other.m_ptr)
 {
 }
@@ -79,7 +79,7 @@ constexpr PtrIterator<T>::PtrIterator(PtrIterator<U> other) noexcept
 template <PointerT T>
 template <PointerT U>
 constexpr PtrIterator<T>& PtrIterator<T>::operator=(PtrIterator<U> other) noexcept
-    requires(ConvertibleToT<U*, T*>)
+    requires(ConvertibleToT<U, T>)
 {
     m_ptr = other.m_ptr;
     return *this;
@@ -100,7 +100,7 @@ constexpr bool PtrIterator<T>::valid() const noexcept
 template <PointerT T>
 template <PointerT U>
 constexpr bool PtrIterator<T>::validWith(PtrIterator<U> other) const noexcept
-    requires(ConvertibleToT<U*, T*>)
+    requires(ConvertibleToT<U, T>)
 {
     return m_ptr != nullptr && other.m_ptr != nullptr;
 }
