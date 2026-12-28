@@ -39,7 +39,8 @@ public:
     [[nodiscard]] constexpr Pointer address() const noexcept;
     [[nodiscard]] constexpr bool valid() const noexcept;
     template <typename U, typename ArrayU>
-    [[nodiscard]] constexpr bool validWith(ArrayIterator<U, ArrayU> other) const noexcept;
+    [[nodiscard]] constexpr bool validWith(ArrayIterator<U, ArrayU> other) const noexcept
+        requires(ArrayIteratorConvertibleT<T, ArrayT, U, ArrayU>);
 
     [[nodiscard]] constexpr Pointer operator->() const noexcept;
     [[nodiscard]] constexpr Reference operator*() const noexcept;
@@ -125,6 +126,7 @@ constexpr bool ArrayIterator<T, ArrayT>::valid() const noexcept
 template <typename T, typename ArrayT>
 template <typename U, typename ArrayU>
 constexpr bool ArrayIterator<T, ArrayT>::validWith(ArrayIterator<U, ArrayU> other) const noexcept
+    requires(ArrayIteratorConvertibleT<T, ArrayT, U, ArrayU>)
 {
     return m_array != nullptr && m_array->validWith(*this, other);
 }
@@ -212,13 +214,13 @@ constexpr ArrayIterator<T, ArrayT> ArrayIterator<T, ArrayT>::operator-(offset_t 
 }
 
 export template <typename T, typename ArrayT>
-constexpr ArrayIterator<T, ArrayT> operator+(offset_t offset, ArrayIterator<T, ArrayT> const other) noexcept
+constexpr ArrayIterator<T, ArrayT> operator+(offset_t offset, ArrayIterator<T, ArrayT> other) noexcept
 {
     return other + offset;
 }
 
 export template <typename T, typename ArrayT, typename U, typename ArrayU>
-constexpr offset_t operator-(ArrayIterator<T, ArrayT> const lhs, ArrayIterator<U, ArrayU> const rhs) noexcept
+constexpr offset_t operator-(ArrayIterator<T, ArrayT> lhs, ArrayIterator<U, ArrayU> rhs) noexcept
     requires(SameAsT<DecayT<ArrayT>, DecayT<ArrayU>>)
 {
     ASSERT(lhs.ownerEquals(rhs), "cannot get distance across different container");
@@ -226,14 +228,14 @@ constexpr offset_t operator-(ArrayIterator<T, ArrayT> const lhs, ArrayIterator<U
 }
 
 export template <typename T, typename ArrayT, typename U, typename ArrayU>
-constexpr bool operator==(ArrayIterator<T, ArrayT> const lhs, ArrayIterator<U, ArrayU> const rhs) noexcept
+constexpr bool operator==(ArrayIterator<T, ArrayT> lhs, ArrayIterator<U, ArrayU> rhs) noexcept
     requires(SameAsT<DecayT<ArrayT>, DecayT<ArrayU>> && EqualityComparableWithT<T*, U*>)
 {
     return lhs.address() == rhs.address();
 }
 
 export template <typename T, typename ArrayT, typename U, typename ArrayU>
-constexpr auto operator<=>(ArrayIterator<T, ArrayT> const lhs, ArrayIterator<U, ArrayU> const rhs) noexcept
+constexpr auto operator<=>(ArrayIterator<T, ArrayT> lhs, ArrayIterator<U, ArrayU> rhs) noexcept
     requires(SameAsT<DecayT<ArrayT>, DecayT<ArrayU>> && ThreeWayComparableWithT<T*, U*>)
 {
     ASSERT(lhs.ownerEquals(rhs), "cannot compare across different container");

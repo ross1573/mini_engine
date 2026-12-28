@@ -28,7 +28,7 @@ public:
     explicit constexpr MoveIterator(T iter);
 
     template <ForwardIteratorT U>
-    constexpr MoveIterator(MoveIterator<U> const& other)
+    constexpr MoveIterator(MoveIterator<U> other)
         requires(ConvertibleToT<U const&, T>);
 
     [[nodiscard]] constexpr T const& base() const& noexcept;
@@ -36,9 +36,8 @@ public:
 
     [[nodiscard]] constexpr Pointer address() const noexcept;
     [[nodiscard]] constexpr bool valid() const;
-
     template <ForwardIteratorT U>
-    [[nodiscard]] constexpr bool ownerEquals(MoveIterator<U> const& other)
+    [[nodiscard]] constexpr bool validWith(MoveIterator<U> other)
         requires(ConvertibleToT<U const&, T>);
 
     [[nodiscard]] constexpr Pointer operator->() const;
@@ -62,7 +61,7 @@ public:
         requires(RandomAccessIteratorT<T>);
 
     template <ForwardIteratorT U>
-    constexpr MoveIterator& operator=(MoveIterator<U> const& other)
+    constexpr MoveIterator& operator=(MoveIterator<U> other)
         requires(ConvertibleToT<U const&, T>);
 };
 
@@ -74,7 +73,7 @@ constexpr MoveIterator<T>::MoveIterator(T iter)
 
 template <ForwardIteratorT T>
 template <ForwardIteratorT U>
-constexpr MoveIterator<T>::MoveIterator(MoveIterator<U> const& other)
+constexpr MoveIterator<T>::MoveIterator(MoveIterator<U> other)
     requires(ConvertibleToT<U const&, T>)
     : m_iter(other.m_iter)
 {
@@ -82,7 +81,7 @@ constexpr MoveIterator<T>::MoveIterator(MoveIterator<U> const& other)
 
 template <ForwardIteratorT T>
 template <ForwardIteratorT U>
-constexpr MoveIterator<T>& MoveIterator<T>::operator=(MoveIterator<U> const& other)
+constexpr MoveIterator<T>& MoveIterator<T>::operator=(MoveIterator<U> other)
     requires(ConvertibleToT<U const&, T>)
 {
     m_iter = other.m_iter;
@@ -115,10 +114,10 @@ constexpr bool MoveIterator<T>::valid() const
 
 template <ForwardIteratorT T>
 template <ForwardIteratorT U>
-constexpr bool MoveIterator<T>::ownerEquals(MoveIterator<U> const& other)
+constexpr bool MoveIterator<T>::validWith(MoveIterator<U> other)
     requires(ConvertibleToT<U const&, T>)
 {
-    return m_iter.ownerEquals(other.m_iter);
+    return m_iter.validWith(other);
 }
 
 template <ForwardIteratorT T>
@@ -213,52 +212,46 @@ constexpr MoveIterator<T> operator+(offset_t offset, MoveIterator<T> iter)
 }
 
 export template <RandomAccessIteratorT T, RandomAccessIteratorT U>
-constexpr offset_t operator-(MoveIterator<T> const& lhs, MoveIterator<U> const& rhs)
+constexpr offset_t operator-(MoveIterator<T> lhs, MoveIterator<U> rhs)
 {
     return lhs.base() - rhs.base();
 }
 
 export template <ForwardIteratorT T, ForwardIteratorT U>
-constexpr bool operator==(MoveIterator<T> const& lhs, MoveIterator<U> const& rhs)
+constexpr bool operator==(MoveIterator<T> lhs, MoveIterator<U> rhs)
 {
     return lhs.base() == rhs.base();
 }
 
 export template <RandomAccessIteratorT T, RandomAccessIteratorT U>
-constexpr bool operator<(MoveIterator<T> const& lhs, MoveIterator<U> const& rhs)
+constexpr bool operator<(MoveIterator<T> lhs, MoveIterator<U> rhs)
 {
     return lhs.base() < rhs.base();
 }
 
 export template <RandomAccessIteratorT T, RandomAccessIteratorT U>
-constexpr bool operator>(MoveIterator<T> const& lhs, MoveIterator<U> const& rhs)
+constexpr bool operator>(MoveIterator<T> lhs, MoveIterator<U> rhs)
 {
     return lhs.base() > rhs.base();
 }
 
 export template <RandomAccessIteratorT T, RandomAccessIteratorT U>
-constexpr bool operator<=(MoveIterator<T> const& lhs, MoveIterator<U> const& rhs)
+constexpr bool operator<=(MoveIterator<T> lhs, MoveIterator<U> rhs)
 {
     return lhs.base() <= rhs.base();
 }
 
 export template <RandomAccessIteratorT T, RandomAccessIteratorT U>
-constexpr bool operator>=(MoveIterator<T> const& lhs, MoveIterator<U> const& rhs)
+constexpr bool operator>=(MoveIterator<T> lhs, MoveIterator<U> rhs)
 {
     return lhs.base() >= rhs.base();
 }
 
 export template <RandomAccessIteratorT T, RandomAccessIteratorT U>
-constexpr auto operator<=>(MoveIterator<T> const& lhs, MoveIterator<U> const& rhs)
+constexpr auto operator<=>(MoveIterator<T> lhs, MoveIterator<U> rhs)
     requires(ThreeWayComparableWithT<T, U>)
 {
     return lhs.base() <=> rhs.base();
-}
-
-export template <RandomAccessIteratorT T>
-[[nodiscard]] constexpr bool validRange(MoveIterator<T> const& lhs, MoveIterator<T> const& rhs)
-{
-    return validRange(lhs.base(), rhs.base());
 }
 
 } // namespace mini

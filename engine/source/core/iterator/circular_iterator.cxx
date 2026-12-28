@@ -41,7 +41,8 @@ public:
     [[nodiscard]] constexpr Pointer address() const noexcept;
     [[nodiscard]] constexpr bool valid() const noexcept;
     template <typename U, typename CircularU>
-    [[nodiscard]] constexpr bool validWith(CircularIterator<U, CircularU> other) const noexcept;
+    [[nodiscard]] constexpr bool validWith(CircularIterator<U, CircularU> other) const noexcept
+        requires(CircularIteratorConvertibleT<T, CircularT, U, CircularU>);
 
     [[nodiscard]] constexpr Pointer operator->() const noexcept;
     [[nodiscard]] constexpr Reference operator*() const noexcept;
@@ -69,18 +70,15 @@ private:
     friend CircularT;
 
     template <typename U, typename CircularU, typename Y, typename CircularY>
-    friend constexpr offset_t operator-(CircularIterator<U, CircularU> const& lhs,
-                                        CircularIterator<Y, CircularY> const& rhs) noexcept
+    friend constexpr offset_t operator-(CircularIterator<U, CircularU> lhs, CircularIterator<Y, CircularY> rhs) noexcept
         requires(SameAsT<DecayT<CircularU>, DecayT<CircularY>>);
 
     template <typename U, typename CircularU, typename Y, typename CircularY>
-    friend constexpr bool operator==(CircularIterator<U, CircularU> const& lhs,
-                                     CircularIterator<Y, CircularY> const& rhs) noexcept
+    friend constexpr bool operator==(CircularIterator<U, CircularU> lhs, CircularIterator<Y, CircularY> rhs) noexcept
         requires(SameAsT<DecayT<CircularU>, DecayT<CircularY>> && EqualityComparableWithT<U*, Y*>);
 
     template <typename U, typename CircularU, typename Y, typename CircularY>
-    friend constexpr auto operator<=>(CircularIterator<U, CircularU> const& lhs,
-                                      CircularIterator<Y, CircularY> const& rhs) noexcept
+    friend constexpr auto operator<=>(CircularIterator<U, CircularU> lhs, CircularIterator<Y, CircularY> rhs) noexcept
         requires(SameAsT<DecayT<CircularU>, DecayT<CircularY>> && ThreeWayComparableWithT<U*, Y*>);
 };
 
@@ -144,6 +142,7 @@ constexpr bool CircularIterator<T, CircularT>::valid() const noexcept
 template <typename T, typename CircularT>
 template <typename U, typename CircularU>
 constexpr bool CircularIterator<T, CircularT>::validWith(CircularIterator<U, CircularU> other) const noexcept
+    requires(CircularIteratorConvertibleT<T, CircularT, U, CircularU>)
 {
     return m_circular != nullptr && m_circular->validWith(*this, other);
 }
@@ -243,14 +242,13 @@ constexpr CircularIterator<T, CircularT> CircularIterator<T, CircularT>::operato
 }
 
 export template <typename T, typename CircularT>
-constexpr CircularIterator<T, CircularT> operator+(offset_t offset, CircularIterator<T, CircularT> const& iter) noexcept
+constexpr CircularIterator<T, CircularT> operator+(offset_t offset, CircularIterator<T, CircularT> iter) noexcept
 {
     return iter + offset;
 }
 
 export template <typename T, typename CircularT, typename U, typename CircularU>
-constexpr offset_t operator-(CircularIterator<T, CircularT> const& lhs,
-                             CircularIterator<U, CircularU> const& rhs) noexcept
+constexpr offset_t operator-(CircularIterator<T, CircularT> lhs, CircularIterator<U, CircularU> rhs) noexcept
     requires(SameAsT<DecayT<CircularT>, DecayT<CircularU>>)
 {
     ASSERT(lhs.m_begin == rhs.m_begin);
@@ -258,15 +256,14 @@ constexpr offset_t operator-(CircularIterator<T, CircularT> const& lhs,
 }
 
 export template <typename T, typename CircularT, typename U, typename CircularU>
-constexpr bool operator==(CircularIterator<T, CircularT> const& lhs, CircularIterator<U, CircularU> const& rhs) noexcept
+constexpr bool operator==(CircularIterator<T, CircularT> lhs, CircularIterator<U, CircularU> rhs) noexcept
     requires(SameAsT<DecayT<CircularT>, DecayT<CircularU>> && EqualityComparableWithT<T*, U*>)
 {
     return (lhs.m_offset == rhs.m_offset) && (lhs.m_begin == rhs.m_begin);
 }
 
 export template <typename T, typename CircularT, typename U, typename CircularU>
-constexpr auto operator<=>(CircularIterator<T, CircularT> const& lhs,
-                           CircularIterator<U, CircularU> const& rhs) noexcept
+constexpr auto operator<=>(CircularIterator<T, CircularT> lhs, CircularIterator<U, CircularU> rhs) noexcept
     requires(SameAsT<DecayT<CircularT>, DecayT<CircularU>> && ThreeWayComparableWithT<T*, U*>)
 {
     ASSERT(lhs.m_begin == rhs.m_begin);
